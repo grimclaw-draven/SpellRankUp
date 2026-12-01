@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 – el libro recuerda la página
+
+- Corregido: si la página «Rangos del instructor» fue la última abierta, el libro de hechizos vuelve a abrirse en ella, igual que con las pestañas de Blizzard
+
 ## 1.2.0 – rangos del instructor
 
 - Nueva pestaña en el libro de hechizos con su propia página: todos los rangos por nivel con sus precios, una línea de tiempo con tu progreso de XP y los hechizos aprendidos y no deseados

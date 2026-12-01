@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 – spellbook remembers the page
+
+- Fixed: if the "Ranks at your trainer" page was open last, the spellbook now opens with it again, just like Blizzard's tabs
+
 ## 1.2.0 – ranks at your trainer
 
 - New spellbook tab with its own page: all ranks by level with prices, a timeline with your XP progress, plus learned and unwanted spells

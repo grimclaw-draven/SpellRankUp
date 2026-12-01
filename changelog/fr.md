@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 – le grimoire retient la page
+
+- Corrigé : si la page « Rangs chez le maître » était ouverte en dernier, le grimoire s’ouvre de nouveau dessus, comme avec les onglets de Blizzard
+
 ## 1.2.0 – rangs chez le maître
 
 - Nouvel onglet du grimoire avec sa propre page : tous les rangs par niveau avec les prix, une frise avec votre progression d’XP, ainsi que les sorts appris et ceux que vous ne voulez pas

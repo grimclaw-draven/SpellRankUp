@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 – o grimório lembra a página
+
+- Corrigido: se a página "Graus no instrutor" foi a última aberta, o grimório volta a abrir nela, como acontece com as abas da Blizzard
+
 ## 1.2.0 – graus no instrutor
 
 - Nova aba no grimório com página própria: todos os graus por nível com preços, uma linha do tempo com seu progresso de XP e os feitiços aprendidos e não desejados

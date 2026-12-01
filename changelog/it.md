@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 – il libro ricorda la pagina
+
+- Corretto: se la pagina "Gradi dall’istruttore" era l’ultima aperta, il libro degli incantesimi si riapre lì, come con le schede di Blizzard
+
 ## 1.2.0 – gradi dall’istruttore
 
 - Nuova scheda nel libro degli incantesimi con una pagina propria: tutti i gradi per livello con i prezzi, una linea temporale con i tuoi PE e gli incantesimi appresi e non desiderati

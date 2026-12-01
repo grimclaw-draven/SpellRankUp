@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 – Zauberbuch merkt sich die Seite
+
+- Behoben: War die Seite „Ränge beim Lehrer“ zuletzt offen, öffnet sich das Zauberbuch jetzt wieder damit, wie bei Blizzards Tabs
+
 ## 1.2.0 – Ränge beim Lehrer
 
 - Neuer Tab im Zauberbuch mit eigener Seite: alle Ränge nach Stufe mit Preisen, Zeitleiste mit deinem XP-Fortschritt sowie gelernte und nicht gewünschte Zauber
