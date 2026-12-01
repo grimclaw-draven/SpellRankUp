@@ -7,7 +7,7 @@ local L = SR.L
 local NUM_SLOTS = 180 -- alle Aktionsplätze inkl. Haltungs-/Gestaltleisten; leere Plätze werden übersprungen
 local PREFIX = "|cff66ccffSpellRankUp|r: "
 
-SR.known = nil   -- [spellID] = true: Zauberbuch beim letzten Prüfen
+SR.known = nil   -- [spellID] = true: alle Zauber, die seit dem Einloggen im Zauberbuch standen
 SR.pending = {}  -- [spellID] = true: neu gelernt, noch nicht auf die Leisten gebracht
 
 function SR.Print(msg)
@@ -96,6 +96,61 @@ function SR.SlotsFor(newID)
     return slots
 end
 
+-- Gibt es für die vorgemerkten Zauber überhaupt einen Platz zu ersetzen?
+local function HasWork()
+    for id in pairs(SR.pending) do
+        if SR.SlotsFor(id)[1] then return true end
+    end
+    return false
+end
+
+-- Flug-Animation (Animation.lua): rein optisch, darf das Ersetzen nie stören
+local function Animate(placed)
+    if next(placed) and SR.db.enabled and SR.db.animation ~= false and SR.Animate then pcall(SR.Animate, placed) end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Vom Spiel selbst ersetzte Ränge (z. B. beim Schurken): nur für die Animation
+---------------------------------------------------------------------------------------------------
+local bars = {} -- [Platz] = Zauber-ID: Leisten beim letzten Merken, also vor dem Lernen
+
+local function RememberBars()
+    wipe(bars)
+    for slot = 1, NUM_SLOTS do
+        if HasAction(slot) then
+            local kind, id = GetActionInfo(slot)
+            if kind == "spell" then bars[slot] = id end
+        end
+    end
+end
+
+-- { [Platz] = Zauber-ID }: Plätze, auf denen das Spiel einen niedrigeren Rang durch einen der gerade gelernten
+-- ersetzt hat. Was der Spieler selbst umlegt, ist nicht neu gelernt und zählt nicht.
+local function ReplacedByGame()
+    local found = {}
+    for slot, old in pairs(bars) do
+        if HasAction(slot) then
+            local kind, id = GetActionInfo(slot)
+            if kind == "spell" and id ~= old and SR.pending[id] and SpellName(id) == SpellName(old) then
+                local rank = SpellRank(id)
+                if rank and (SpellRank(old) or 0) < rank then found[slot] = id end
+            end
+        end
+    end
+    return found
+end
+
+-- Leisten neu merken, sobald sich dort 2 s nichts mehr ändert. Steht eine Prüfung an, macht sie das selbst:
+-- sie braucht vorher noch den alten Stand.
+local barsChange = 0
+local function BarsChanged()
+    barsChange = barsChange + 1
+    local this = barsChange
+    C_Timer.After(2, function()
+        if this == barsChange and not SR.checkQueued then RememberBars() end
+    end)
+end
+
 -- Bringt alle neu gelernten Ränge auf die Leisten. Im Kampf oder mit etwas am Mauszeiger: später.
 function SR.Process()
     if not next(SR.pending) then return end
@@ -104,6 +159,10 @@ function SR.Process()
         if not SR.waitCombat then
             SR.waitCombat = true
             SR.frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+        end
+        -- nur melden, wenn wirklich ein Platz ersetzt wird (nicht bei Gestalt-Zaubern), einmal je Kampf
+        if not SR.waitTold and HasWork() then
+            SR.waitTold = true
             SR.Print(L["Im Kampf – die Aktionsleiste wird nach dem Kampf aktualisiert."])
         end
         return
@@ -138,22 +197,28 @@ function SR.Process()
             SR.Print(L["%s (%s) liegt jetzt auf der Aktionsleiste (%d×)."]:format(SpellName(id), sub, done))
         end
     end
-    -- Flug-Animation (Animation.lua): rein optisch, darf das Ersetzen nie stören
-    if next(placed) and SR.db.animation ~= false and SR.Animate then pcall(SR.Animate, placed) end
+    Animate(placed)
 end
 
--- Zauberbuch mit dem letzten Stand vergleichen; neue Zauber vormerken
+-- Neue Zauber im Zauberbuch vormerken. Beim Gestaltwandel kommen und gehen Zauber: was schon einmal im
+-- Zauberbuch stand, bleibt deshalb bekannt und gilt nicht wieder als neu gelernt.
 function SR.Check()
     SR.checkQueued = nil
     local now, count = ReadSpellBook()
     if count == 0 then return end -- Zauberbuch (noch) nicht geladen
     if SR.known then
         for id in pairs(now) do
-            if not SR.known[id] then SR.pending[id] = true end
+            if not SR.known[id] then
+                SR.known[id] = true
+                SR.pending[id] = true
+            end
         end
+    else
+        SR.known = now
     end
-    SR.known = now
+    if next(SR.pending) then Animate(ReplacedByGame()) end
     SR.Process()
+    RememberBars()
 end
 
 local function QueueCheck()
@@ -180,6 +245,8 @@ frame:SetScript("OnEvent", function(self, event, arg1)
         -- Ausgangsstand: was beim Einloggen schon bekannt ist, gilt nicht als neu gelernt
         local now, count = ReadSpellBook()
         if count > 0 then SR.known = now end
+        RememberBars()
+        self:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
         self:RegisterEvent("SPELLS_CHANGED")
         self:RegisterEvent("LEARNED_SPELL_IN_TAB")
         self:RegisterEvent("LEARNED_SPELL_IN_SKILL_LINE")
@@ -188,8 +255,10 @@ frame:SetScript("OnEvent", function(self, event, arg1)
         QueueCheck()
     elseif event == "SPELLS_CHANGED" then
         QueueCheck()
+    elseif event == "ACTIONBAR_SLOT_CHANGED" then
+        BarsChanged()
     elseif event == "PLAYER_REGEN_ENABLED" then
-        SR.waitCombat = nil
+        SR.waitCombat, SR.waitTold = nil, nil
         self:UnregisterEvent("PLAYER_REGEN_ENABLED")
         SR.Process()
     end
