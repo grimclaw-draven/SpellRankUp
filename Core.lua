@@ -281,6 +281,8 @@ SlashCmdList.SPELLRANKUP = function(msg)
     elseif msg == "anim" then
         SR.db.animation = SR.db.animation == false
         SR.Print(SR.db.animation and L["Animation an."] or L["Animation aus."])
-    elseif msg == "" or msg == "status" then Status(); SR.Print(L["Befehle: /spellrankup on | off | anim"])
-    else SR.Print(L["Befehle: /spellrankup on | off | anim"]) end
+    elseif msg == "train" then
+        if SR.PrintTraining then SR.PrintTraining() end
+    elseif msg == "" or msg == "status" then Status(); SR.Print(L["Befehle: /spellrankup on | off | anim | train"])
+    else SR.Print(L["Befehle: /spellrankup on | off | anim | train"]) end
 end

@@ -19,7 +19,8 @@ if version.startswith('@'):  # Platzhalter für den Packager: lokal die Version 
         version = 'dev'
     toc = toc.replace('@project-version@', version)
 files = [l.strip() for l in toc.splitlines() if l.strip() and not l.startswith('#')]
-EXTRA = ['LICENSE.md', 'README.md', 'CHANGELOG.md']
+EXTRA = ['LICENSE.md', 'README.md', 'CHANGELOG.md'] + sorted(
+    'Media/' + f for f in (os.listdir(os.path.join(A, 'Media')) if os.path.isdir(os.path.join(A, 'Media')) else []))
 
 # Schutz: keine eigenen Daten oder Entwicklungsdateien im Paket
 words = ['AppData', 'scratchpad', 'WTF/Account', 'WTF\\\\Account']
@@ -31,7 +32,7 @@ problems = []
 for f in files + EXTRA:
     path = os.path.join(A, f)
     if not os.path.isfile(path): problems.append('fehlt: ' + f)
-    elif private.search(open(path, encoding='utf8').read()): problems.append('private Daten in ' + f)
+    elif not f.startswith('Media/') and private.search(open(path, encoding='utf8').read()): problems.append('private Daten in ' + f)
 if problems:
     sys.exit('Abbruch:\n  ' + '\n  '.join(problems))
 
