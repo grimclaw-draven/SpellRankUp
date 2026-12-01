@@ -1026,13 +1026,23 @@ local function HookBook()
     if book.SetTab then hooksecurefunc(book, "SetTab", Dirty) end
     book.CategoryTabSystem:HookScript("OnSizeChanged", Dirty)
     book:HookScript("OnSizeChanged", Dirty)
+    -- Geht ein Zauber oder eine Kategorie gezielt auf (z. B. Taste fürs Begleiterbuch), verdeckt unsere Seite
+    -- sie nicht. Das kann schon vor dem Öffnen des Buchs passieren.
+    for _, name in ipairs({ "TrySetCategory", "GoToSpell" }) do
+        if book[name] then hooksecurefunc(book, name, function() SetPage(false) end) end
+    end
     book:HookScript("OnShow", function()
+        -- War unsere Seite zuletzt offen, ist sie es wieder (sofort, sonst blitzen Blizzards Seiten kurz auf).
+        -- Blizzard kann beim Öffnen den Reiter wechseln, etwa wenn es den Begleiter-Reiter nicht mehr gibt.
+        if pageOpen then
+            openedAt = BookState(book)
+            pcall(SR.RefreshBook)
+        end
         Dirty()
         C_Timer.After(0.2, Dirty) -- noch einmal, wenn andere Addons ihre Tabs gesetzt haben
     end)
-    -- Beim Schließen alles zurück: das Buch öffnet sich immer mit Blizzards Seiten
+    -- Beim Schließen Blizzards Seiten zurückstellen; pageOpen bleibt wie Blizzards Reiter bis zum Neuladen gemerkt
     book:HookScript("OnHide", function()
-        pageOpen = false
         if page then page:Hide() end
         book.PagedSpellsFrame:SetAlpha(1)
         for b in pairs(dimmed) do b:SetAlpha(1); dimmed[b] = nil end
