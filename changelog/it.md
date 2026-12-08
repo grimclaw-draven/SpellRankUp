@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 – barre, macro e confronti
+
+- Nuovo: la finestra "Controlla barre" (ingranaggio sulla pagina del libro o `/spellrankup check`) elenca i gradi vecchi sulle tue barre – clic sinistro sostituisce, clic destro tiene un grado, "Sostituisci tutti" (`/spellrankup fix`)
+- Nuovo: Maiusc + rotellina su un pulsante delle azioni passa da un grado conosciuto all’altro – anche sui pulsanti di macro – con una piccola animazione a freccia
+- Nuovo: a scelta, i nuovi gradi sostituiscono anche quelli vecchi nelle tue macro (disattivato di base, `/spellrankup undo` li ripristina)
+- Nuovo: i gradi che puoi apprendere ora mostrano un confronto prima/dopo con icone per danni, cure, scudo e costo
+- Nuovo: i tooltip degli incantesimi mostrano il grado successivo con livello e prezzo, anche sui pulsanti delle azioni e di macro
+- Nuovo: il tuo oro sulla pagina del libro – i prezzi che non puoi permetterti sono in rosso; l’ingranaggio apre le impostazioni
+- Corretto: un nuovo grado viene sostituito anche se il gioco fornisce il testo del grado con un attimo di ritardo
+
 ## 1.2.1 – il libro ricorda la pagina
 
 - Corretto: se la pagina "Gradi dall’istruttore" era l’ultima aperta, il libro degli incantesimi si riapre lì, come con le schede di Blizzard

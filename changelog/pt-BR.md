@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 – barras, macros e comparações
+
+- Novo: a janela "Verificar barras" (engrenagem na página do grimório ou `/spellrankup check`) lista graus antigos nas suas barras – clique esquerdo substitui, clique direito mantém um grau, "Substituir tudo" (`/spellrankup fix`)
+- Novo: Shift + roda do mouse num botão de ação troca entre os graus que você conhece – também em botões de macro – com uma pequena animação de seta
+- Novo: opcionalmente, novos graus também substituem graus antigos nas suas macros (desligado por padrão, `/spellrankup undo` restaura)
+- Novo: graus que você pode aprender agora mostram uma comparação antes/depois com ícones de dano, cura, escudo e custo
+- Novo: as dicas de feitiços mostram o próximo grau com nível e preço, também em botões de ação e de macro
+- Novo: seu ouro na página do grimório – preços que você não pode pagar ficam em vermelho; a engrenagem abre as configurações
+- Corrigido: um novo grau é substituído mesmo que o jogo informe o texto do grau um pouco depois
+
 ## 1.2.1 – o grimório lembra a página
 
 - Corrigido: se a página "Graus no instrutor" foi a última aberta, o grimório volta a abrir nela, como acontece com as abas da Blizzard

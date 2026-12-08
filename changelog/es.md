@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 – barras, macros y comparaciones
+
+- Nuevo: la ventana «Revisar barras» (engranaje en la página del libro o `/spellrankup check`) muestra los rangos antiguos de tus barras: clic izquierdo sustituye, clic derecho conserva un rango, «Sustituir todo» (`/spellrankup fix`)
+- Nuevo: Mayús + rueda sobre un botón de acción cambia entre tus rangos, también en botones de macro, con una pequeña animación de flecha
+- Nuevo: opcionalmente, los rangos nuevos también sustituyen a los antiguos en tus macros (desactivado por defecto, `/spellrankup undo` los restaura)
+- Nuevo: los rangos que puedes aprender ahora muestran una comparación antes/después con iconos de daño, sanación, escudo y coste
+- Nuevo: los tooltips de hechizos muestran el siguiente rango con nivel y precio, también en botones de acción y de macro
+- Nuevo: tu oro en la página del libro; los precios que no puedes pagar aparecen en rojo; el engranaje abre las opciones
+- Corregido: un rango nuevo se sustituye aunque el juego informe de su texto de rango un momento después
+
 ## 1.2.1 – el libro recuerda la página
 
 - Corregido: si la página «Rangos del instructor» fue la última abierta, el libro de hechizos vuelve a abrirse en ella, igual que con las pestañas de Blizzard

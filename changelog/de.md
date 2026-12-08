@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 – Leisten, Makros und Vergleiche
+
+- Neu: Fenster „Leisten prüfen“ (Zahnrad auf der Buchseite oder `/spellrankup check`) listet alte Ränge auf deinen Leisten – Linksklick ersetzt, Rechtsklick behält einen Rang, „Alle ersetzen“ (`/spellrankup fix`)
+- Neu: Umschalt + Mausrad auf einem Aktionsknopf wechselt zwischen deinen Rängen – auch auf Makro-Knöpfen – mit kleiner Pfeil-Animation
+- Neu: auf Wunsch ersetzen neue Ränge auch ältere Ränge in deinen Makros (standardmäßig aus, `/spellrankup undo` stellt sie wieder her)
+- Neu: jetzt lernbare Ränge zeigen einen Vorher-nachher-Vergleich mit Symbolen für Schaden, Heilung, Schild und Kosten
+- Neu: Zauber-Tooltips zeigen den nächsten Rang mit Stufe und Preis, auch auf Aktions- und Makro-Knöpfen
+- Neu: dein Gold auf der Buchseite – Preise, die du dir nicht leisten kannst, sind rot; das Zahnrad öffnet die Einstellungen
+- Behoben: ein neuer Rang wird auch dann ersetzt, wenn das Spiel seinen Rang-Text erst kurz danach meldet
+
 ## 1.2.1 – Zauberbuch merkt sich die Seite
 
 - Behoben: War die Seite „Ränge beim Lehrer“ zuletzt offen, öffnet sich das Zauberbuch jetzt wieder damit, wie bei Blizzards Tabs

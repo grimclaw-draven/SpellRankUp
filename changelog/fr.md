@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 – barres, macros et comparaisons
+
+- Nouveau : la fenêtre « Vérifier les barres » (roue dentée sur la page du grimoire ou `/spellrankup check`) liste les anciens rangs de vos barres – clic gauche pour remplacer, clic droit pour garder un rang, « Tout remplacer » (`/spellrankup fix`)
+- Nouveau : Maj + molette sur un bouton d’action passe d’un rang connu à l’autre – aussi sur les boutons de macro – avec une petite animation de flèche
+- Nouveau : en option, les nouveaux rangs remplacent aussi les anciens dans vos macros (désactivé par défaut, `/spellrankup undo` les rétablit)
+- Nouveau : les rangs que vous pouvez apprendre maintenant affichent une comparaison avant/après avec des icônes pour dégâts, soins, bouclier et coût
+- Nouveau : les infobulles de sorts indiquent le rang suivant avec niveau et prix, aussi sur les boutons d’action et de macro
+- Nouveau : votre or sur la page du grimoire – les prix que vous ne pouvez pas payer sont en rouge ; la roue dentée ouvre les paramètres
+- Corrigé : un nouveau rang est remplacé même si le jeu fournit son texte de rang un peu plus tard
+
 ## 1.2.1 – le grimoire retient la page
 
 - Corrigé : si la page « Rangs chez le maître » était ouverte en dernier, le grimoire s’ouvre de nouveau dessus, comme avec les onglets de Blizzard

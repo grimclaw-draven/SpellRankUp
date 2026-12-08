@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 – action bars, macros and comparisons
+
+- New: "Check action bars" window (gear icon on the spellbook page or `/spellrankup check`) lists old ranks on your bars – left-click replaces, right-click keeps a rank, "Replace all" (`/spellrankup fix`)
+- New: Shift + mouse wheel on an action button switches between the ranks you know – also on macro buttons – with a small arrow animation
+- New: optionally, new ranks also replace older ranks in your macros (off by default, `/spellrankup undo` restores them)
+- New: ranks you can learn now show a before/after comparison with icons for damage, healing, shield and cost
+- New: spell tooltips show the next rank with level and price, also on action and macro buttons
+- New: your gold on the spellbook page – prices you can't afford are red; the gear icon opens the settings
+- Fixed: a new rank is still replaced if the game reports its rank text a moment late
+
 ## 1.2.1 – spellbook remembers the page
 
 - Fixed: if the "Ranks at your trainer" page was open last, the spellbook now opens with it again, just like Blizzard's tabs
