@@ -44,6 +44,26 @@ local function SlotOf(b)
 end
 
 local function Usable(b) return b.IsVisible and b:IsVisible() and b.GetCenter and b:GetCenter() end
+SR.SlotOf = SlotOf
+
+-- Alle Aktionsknöpfe (Standardleisten und Leisten-Addons), auch unsichtbare
+function SR.ActionButtons()
+    local list, seen = {}, {}
+    local function Add(b)
+        if type(b) == "table" and not seen[b] and SlotOf(b) then seen[b] = true; list[#list + 1] = b end
+    end
+    for _, prefix in ipairs(BAR_BUTTONS) do
+        for i = 1, 12 do Add(_G[prefix .. i]) end
+    end
+    if EnumerateFrames then
+        local f = EnumerateFrames()
+        while f do
+            if type(f) == "table" and (rawget(f, "action") or rawget(f, "_state_action")) then Add(f) end
+            f = EnumerateFrames(f)
+        end
+    end
+    return list
+end
 
 function SR.ButtonFor(slot)
     for _, prefix in ipairs(BAR_BUTTONS) do
@@ -161,6 +181,94 @@ local function Fly(spellID, button, delay)
             Flash(button)
         end
     end)
+end
+
+---------------------------------------------------------------------------------------------------
+-- Rang per Umschalt + Mausrad: Pfeil und neuer Rang über dem Knopf
+---------------------------------------------------------------------------------------------------
+-- Hoch: grüner Level-Up-Pfeil, steigt auf. Runter: orangeroter Pfeil nach unten, sinkt ab. Beide ploppen auf,
+-- stehen kurz und verblassen; der Knopf leuchtet auf. Am Ende der Ränge (limit): grau, ruckelt kurz wie ein
+-- Anschlag, ohne Aufleuchten.
+local POP_TIME, POP_IN, POP_MOVE = 0.9, 0.12, 22
+local ARROW = "Interface\\AddOns\\SpellRankUp\\Media\\LevelUp"
+local pops = {}
+
+local function GetPop(button)
+    local p = pops[button]
+    if p then return p end
+    p = CreateFrame("Frame", nil, UIParent)
+    p:SetFrameStrata("TOOLTIP")
+    p:SetSize(120, 30)
+    p.arrow = p:CreateTexture(nil, "OVERLAY")
+    p.arrow:SetTexture(ARROW)
+    p.arrow:SetSize(22, 22)
+    p.text = p:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
+    p.text:SetShadowOffset(1, -1)
+    pops[button] = p
+    return p
+end
+
+-- up: Richtung; text: neuer Rang (oder „Höchster Rang“ am Ende); limit: kein weiterer Rang
+function SR.RankPop(button, up, text, limit)
+    if SR.db and SR.db.animation == false then return end
+    local x, y = CenterOf(button)
+    if not x then return end
+    local p = GetPop(button)
+    p.dir, p.limit = up and 1 or -1, limit and true or false
+    p.text:SetText(text or "")
+    p.arrow:SetShown(not limit)
+    if up then p.arrow:SetTexCoord(0, 1, 0, 1) else p.arrow:SetTexCoord(0, 1, 1, 0) end -- nach unten: gespiegelt
+    local r, g, b = 0.35, 1, 0.35
+    if limit then r, g, b = 0.75, 0.75, 0.75 elseif not up then r, g, b = 1, 0.45, 0.2 end
+    p.arrow:SetVertexColor(r, g, b)
+    p.text:SetTextColor(r, g, b)
+    p.arrow:ClearAllPoints()
+    p.text:ClearAllPoints()
+    if limit then
+        p.text:SetPoint("CENTER")
+    else
+        p.text:SetPoint("CENTER", 12, 0) -- Pfeil links daneben, beide zusammen etwa mittig
+        p.arrow:SetPoint("RIGHT", p.text, "LEFT", -2, 0)
+    end
+    local half = (button:GetHeight() or END_SIZE) * button:GetEffectiveScale() / UIParent:GetEffectiveScale() / 2
+    -- Beide Richtungen über dem Knopf auf derselben Strecke: hoch steigt vom Knopf auf, runter startet dort,
+    -- wo hoch endet, und sinkt zum Knopf zurück; der Anschlag steht direkt über dem Knopf. Passt das oben
+    -- nicht auf den Bildschirm (oberste Leiste), dasselbe gespiegelt unter dem Knopf.
+    local baseY
+    local above, screen = y + half + 6, UIParent:GetHeight() or 768
+    if above + POP_MOVE + 18 <= screen then
+        baseY = (up or limit) and above or above + POP_MOVE
+    else
+        local below = y - half - 6
+        baseY = (up and not limit) and below - POP_MOVE or below
+    end
+    p.t = 0
+    p:SetAlpha(0)
+    p:Show()
+    p:SetScript("OnUpdate", function(self, elapsed)
+        self.t = self.t + elapsed
+        local t = self.t
+        if t >= POP_TIME then self:Hide(); self:SetScript("OnUpdate", nil) return end
+        local dx, dy, scale, alpha = 0, 0, 1, 1
+        if t < POP_IN then -- aufploppen
+            local q = t / POP_IN
+            scale, alpha = 0.6 + 0.55 * q, q
+        elseif t < POP_IN + 0.1 then
+            scale = 1.15 - 1.5 * (t - POP_IN)
+        end
+        local rest = math.max(0, (t - 0.35) / (POP_TIME - 0.35)) -- danach wandern und verblassen
+        if self.limit then
+            dx = math.sin(t * 45) * 4 * (1 - t / POP_TIME) -- Anschlag: hin und her
+        else
+            dy = self.dir * POP_MOVE * rest
+        end
+        alpha = alpha * (1 - rest * rest)
+        self:SetScale(scale)
+        self:SetAlpha(alpha)
+        self:ClearAllPoints()
+        self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (x + dx) / scale, (baseY + dy) / scale)
+    end)
+    if not limit then Flash(button) end
 end
 
 -- placed = { [Platz] = Zauber-ID }; je sichtbarem Knopf ein Flug, leicht versetzt

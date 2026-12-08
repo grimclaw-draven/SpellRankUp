@@ -12,13 +12,19 @@ Per **WoW Forever**, nella lingua del tuo client di gioco.
 
 - Quando apprendi un grado superiore (salita di livello o istruttore), ogni pulsante con un grado inferiore dello stesso incantesimo riceve il nuovo grado.
 - Come quando si apprende un nuovo incantesimo: l’icona appare dall’istruttore (o al centro dello schermo), vola fino al pulsante e lo fa illuminare.
-- Nient’altro viene toccato: altri incantesimi, macro e oggetti restano dove sono. Un grado inferiore messo di proposito resta finché non apprendi un nuovo grado di quell’incantesimo.
+- Nient’altro viene toccato: altri incantesimi e oggetti restano dove sono, le macro solo se lo attivi (vedi sotto). Un grado inferiore messo di proposito resta finché non apprendi un nuovo grado di quell’incantesimo, o per sempre se lo tieni (vedi sotto).
 - In combattimento, i pulsanti vengono aggiornati subito dopo il combattimento.
+- **Controlla le barre**: `/spellrankup check` (o l’ingranaggio nella pagina "Gradi dall’istruttore") elenca ogni pulsante che ha ancora un grado vecchio. Clic sinistro lo sostituisce, clic destro lo tiene: i gradi tenuti non vengono mai sostituiti, nemmeno quando apprendi un nuovo grado. `/spellrankup fix` li sostituisce tutti in una volta.
+- **Maiusc + rotellina** su un pulsante delle azioni passa da un grado conosciuto all’altro (non in combattimento), comodo per usare gradi inferiori. Per tenere un grado inferiore quando ne impari uno nuovo, fai clic destro su di esso nella finestra di controllo. Su un pulsante di macro cambia il grado scritto nella macro. Sopra il pulsante compare una piccola freccia con il nuovo grado.
+- **Macro** (disattivo di base; ingranaggio o `/spellrankup macro`): `Dardo di Gelo(Grado 3)` passa al nuovo grado quando lo apprendi. `/spellrankup undo` annulla l’ultima modifica.
 
 ## Dall’istruttore
 
 - Il libro degli incantesimi segnala ogni incantesimo il cui grado successivo ti aspetta dall’istruttore: brilla, con una freccia verde di salita di livello.
+- I tooltip degli incantesimi nel libro e sulle barre delle azioni mostrano il **grado successivo** con livello e prezzo, oppure "Grado più alto".
 - Una scheda del libro degli incantesimi apre una pagina propria, **"Gradi dall’istruttore"**: una linea temporale di tutti i livelli con ciò che hai appreso, ciò che puoi apprendere ora e ciò che arriverà dopo, con il prezzo per livello. La linea è verde fino ai livelli raggiunti e si riempie di giallo con i tuoi PE verso il successivo. Se ciò che puoi apprendere copre più livelli, in alto compare il totale. I nuovi incantesimi sono contrassegnati con **"Nuovo"**, i livelli si possono comprimere.
+- La pagina mostra il tuo oro: i prezzi che non puoi ancora permetterti sono in rosso, e passando su un livello vedi il totale fino a lì. L’ingranaggio apre le impostazioni.
+- I gradi che puoi apprendere ora mostrano un **confronto prima/dopo** con il tuo grado attuale, con un’icona per ciò che aumenta (spada = danni, croce = cure, scudo = assorbimento, altrimenti una freccia) e una goccia per il costo (ad es. +18 % / +12 %); il tooltip lo spiega.
 - Durante lo scorrimento **"Appresi"** resta sempre in alto e **"Non apprendere"** in basso; un clic mostra o nasconde le voci. Clic destro su un grado: non apprendere / apprendi di nuovo. Trascina i gradi appresi sulle barre delle azioni, come nelle normali pagine del libro (non in combattimento).
 - La scheda mostra quanti gradi ti aspettano. Finché c’è qualcosa da apprendere, sul pulsante del libro degli incantesimi nella barra dei menu compare un’icona di notifica. Quando sali di livello, la chat mostra le novità dall’istruttore.
 - **"Non apprendere"** per personaggio, con clic destro sulla pagina o dall’istruttore (indicato nel suggerimento): l’incantesimo non conta più e scompare dall’elenco dell’istruttore (la scheda **"Nascosti"** dell’istruttore li mostra) – niente oro speso per sbaglio.
@@ -28,4 +34,4 @@ Per **WoW Forever**, nella lingua del tuo client di gioco.
 
 ## Comandi
 
-`/spellrankup on` · `/spellrankup off` · `/spellrankup` (stato) · `/spellrankup anim` (animazione sì/no) · `/spellrankup train` (elenco in chat) – breve: `/sru`
+`/spellrankup on` · `/spellrankup off` · `/spellrankup` (stato) · `/spellrankup anim` (animazione sì/no) · `/spellrankup macro` (macro sì/no) · `/spellrankup wheel` (rotellina sì/no) · `/spellrankup check` (controlla barre) · `/spellrankup fix` (sostituisci tutti i gradi vecchi) · `/spellrankup undo` (annulla modifica macro) · `/spellrankup train` (elenco in chat) – abbreviato: `/sru`

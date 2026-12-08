@@ -210,7 +210,7 @@ function SR.PageLines(plan, showLearned, collapsed)
     for _, seg in ipairs(segments) do
         local status = #seg.open == 0 and "learned" or (seg.level <= plan.level and "ready" or "later")
         local closed = collapsed and collapsed[seg.level] or false
-        lines[#lines + 1] = { level = seg.level, status = status, price = SR.Price(seg.open), collapsed = closed }
+        lines[#lines + 1] = { level = seg.level, status = status, price = SR.Price(seg.open), cost = SR.Sum(seg.open), collapsed = closed }
         if not closed then
             for _, offer in ipairs(seg.offers) do lines[#lines + 1] = { item = offer, status = status } end
         end
@@ -330,9 +330,31 @@ local function Text(parent, font, justify)
     return f
 end
 
+-- Kopf einer Stufe: was bis hierhin insgesamt zu lernen ist, und das eigene Gold
+local function LevelOnEnter(self)
+    local plan = SR.TrainingPlan()
+    if not plan then return end
+    local upTo = {}
+    for _, key in ipairs({ "ready", "upcoming" }) do
+        for _, offer in ipairs(plan[key]) do
+            if offer.level <= self.level then upTo[#upTo + 1] = offer end
+        end
+    end
+    local price = SR.Price(upTo)
+    if price == "" then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(L["Stufe %d"]:format(self.level))
+    GameTooltip:AddLine(L["Bis hierhin insgesamt: %s"]:format(SR.Afford(price, SR.Sum(upTo))), 1, 1, 1)
+    GameTooltip:AddLine(L["Dein Gold: %s"]:format(SR.Coins(SR.Money())), 1, 1, 1)
+    GameTooltip:Show()
+end
+
 local function ItemOnEnter(self)
     local item = self.item
-    if not item then return end
+    if not item then
+        if self.level then LevelOnEnter(self) end
+        return
+    end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     if not pcall(GameTooltip.SetSpellByID, GameTooltip, item.rank.spellID) then
         GameTooltip:SetText(SR.SpellLabel(item.spell, item.rank.spellID))
@@ -392,6 +414,7 @@ local function Row(i)
     r:SetScript("OnDragStart", ItemOnDragStart)
     r:SetScript("OnEnter", ItemOnEnter)
     SR.AddSkipHint(r, HintSpell)
+    SR.AddGainHint(r, function(self) return self.gainOffer end)
     r:SetScript("OnLeave", ItemOnLeave)
     r:SetScript("OnClick", ItemOnClick)
     local hl = r:CreateTexture(nil, "HIGHLIGHT")
@@ -480,7 +503,7 @@ local function FillHead(r, line)
     elseif line.status == "learned" then
         status = L["Gelernt"]
     elseif line.status == "ready" then
-        status = L["Lernbar"] .. (status ~= "" and (" · " .. status) or "")
+        status = L["Lernbar"] .. (status ~= "" and (" · " .. SR.Afford(status, line.cost)) or "")
     end
     r.status:SetText(status)
     r.toggle:SetText(closed and "+" or "–")
@@ -531,7 +554,12 @@ local function FillItem(r, line, width)
     r.name:SetAlpha(alpha)
     r.name:Show()
     if offer.spell.pet and type(PET) == "string" then rank = (rank ~= "" and (rank .. " · ") or "") .. PET end
+    -- jetzt lernbar: vorher/nachher gegenüber dem höchsten gelernten Rang
+    local gain = ready and not new and SR.GainText and SR.GainText(offer)
+    r.gainOffer = gain and offer or nil
+    if gain and gain ~= "" then rank = (rank ~= "" and (rank .. "   ") or "") .. gain end
     r.sub:SetText(rank)
+    r.sub:SetWidth(gain and (width - 34 - ICON - 10 - 95) or 0) -- nicht in den Preis rechts laufen (0 = automatisch)
     r.sub:ClearAllPoints()
     r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
     r.sub:SetAlpha(alpha)
@@ -547,7 +575,8 @@ local function FillItem(r, line, width)
     r.badgeText:SetShown(new)
     -- rechts: Haken oder Preis
     r.check:SetShown(offer.learned or false)
-    r.note:SetText((not offer.learned and not skipped) and SR.Price({ offer }) or "")
+    local price = (not offer.learned and not skipped) and SR.Price({ offer }) or ""
+    r.note:SetText(ready and SR.Afford(price, offer.cost) or price)
     r.note:Show()
 end
 
@@ -619,14 +648,18 @@ end
 local MAX_STRIP = 12
 local function RenderHeader(plan)
     local count = #plan.ready
+    local total = ""
     if count == 0 then
         page.title:SetText(L["Ränge beim Lehrer"])
-        page.total:SetText("")
     else
         local price = SeveralLevels(plan.ready) and SR.Price(plan.ready) or ""
         page.title:SetText(L["Jetzt lernbar (%d)"]:format(count))
-        page.total:SetText(price ~= "" and L["Kosten: %s"]:format(price) or "")
+        if price ~= "" then total = L["Kosten: %s"]:format(SR.Afford(price, SR.Sum(plan.ready))) end
     end
+    page.total:SetText(total)
+    page.money:SetText(count > 0 and L["Dein Gold: %s"]:format(SR.Coins(SR.Money())) or "")
+    page.money:ClearAllPoints()
+    page.money:SetPoint("RIGHT", page, "TOPLEFT", 473, total ~= "" and -81 or -63)
     page.empty:SetShown(count == 0)
     for i = 1, math.max(#strip, math.min(count, MAX_STRIP)) do
         local offer = i <= MAX_STRIP and plan.ready[i] or nil
@@ -717,10 +750,10 @@ local function RenderPage()
 
     for _, r in ipairs(rows) do r:Hide() end
     local bars = SR.Timeline(lines, progress)
-    local used = 0
+    local drawn = 0
     local function Draw(line, column, y, h, parts)
-        used = used + 1
-        local r = Row(used)
+        drawn = drawn + 1
+        local r = Row(drawn)
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", page, "TOPLEFT", column.x, -y)
         r:SetSize(column.width, h)
@@ -795,6 +828,22 @@ local function MakePage(book)
     end
     page.total = Text(page, "SystemFont_Med1", "RIGHT")
     page.total:SetPoint("RIGHT", page, "TOPLEFT", 473, -63)
+    page.money = Text(page, "SystemFont_Med1", "RIGHT")
+    page.money:SetAlpha(0.8)
+    -- Zahnrad: Einstellungen und „Leisten prüfen“
+    local gear = CreateFrame("Button", "SpellRankUpSettingsButton", page)
+    gear:SetSize(22, 22)
+    gear:SetPoint("CENTER", page, "TOPLEFT", 500, -62)
+    gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+    gear:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    gear:SetScript("OnClick", function(self) SR.SettingsMenu(self) end)
+    gear:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L["Einstellungen"])
+        GameTooltip:Show()
+    end)
+    gear:SetScript("OnLeave", ItemOnLeave)
+    page.gear = gear
     page.empty = Text(page, "SystemFont_Med1")
     page.empty:SetPoint("TOPLEFT", 78, -118)
     page.empty:SetText(L["Beim Lehrer gibt es gerade nichts Neues."])
@@ -1056,10 +1105,32 @@ local function HookBook()
     end
 end
 
+-- Einstellungen als Menü wie im Spiel; ohne Menü-Schnittstelle gleich das Fenster „Leisten prüfen“
+function SR.SettingsMenu(owner)
+    if not (MenuUtil and MenuUtil.CreateContextMenu) then SR.ShowCheck() return end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("SpellRankUp")
+        for _, option in ipairs(SR.OPTIONS) do
+            root:CreateCheckbox(option.label, function() return SR.GetOption(option.key) end,
+                function() SR.SetOption(option.key, not SR.GetOption(option.key)) end)
+        end
+        root:CreateDivider()
+        root:CreateButton(L["Leisten prüfen …"], function() SR.ShowCheck() end)
+    end)
+end
+
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("ADDON_LOADED")
+ev:RegisterEvent("PLAYER_MONEY")
+ev:RegisterEvent("SPELL_DATA_LOAD_RESULT")
 ev:SetScript("OnEvent", function(_, event, arg1)
+    if event == "PLAYER_MONEY" then Dirty() return end
+    -- angeforderte Zauberbeschreibung ist da: Vorher/nachher neu zeichnen
+    if event == "SPELL_DATA_LOAD_RESULT" then
+        if SR.descWait and SR.descWait[arg1] then SR.descWait[arg1] = nil; Dirty() end
+        return
+    end
     if event == "PLAYER_LOGIN" or arg1 == "Blizzard_PlayerSpells" then
         HookBook()
         Dirty()

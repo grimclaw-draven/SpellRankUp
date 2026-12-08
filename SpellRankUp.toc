@@ -14,5 +14,6 @@ RankData.lua
 PetData.lua
 Core.lua
 Animation.lua
+Bars.lua
 Training.lua
 Book.lua

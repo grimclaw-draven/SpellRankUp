@@ -200,6 +200,190 @@ function SR.Coins(copper)
     return Try(fn, copper) or tostring(copper)
 end
 
+-- Summe der bekannten Preise in Kupfer
+function SR.Sum(offers)
+    local sum = 0
+    for _, offer in ipairs(offers) do sum = sum + (offer.cost or 0) end
+    return sum
+end
+
+-- Gold des Chars in Kupfer
+function SR.Money() return Try(GetMoney) or 0 end
+
+-- Preis rot, wenn das Gold nicht reicht
+function SR.Afford(text, copper)
+    if text == "" or (copper or 0) <= SR.Money() then return text end
+    return "|cffc41e1e" .. text .. "|r"
+end
+
+---------------------------------------------------------------------------------------------------
+-- Vorher/nachher: was ein lernbarer Rang gegenüber dem höchsten gelernten bringt (nur Buchseite, „jetzt lernbar“)
+---------------------------------------------------------------------------------------------------
+-- Zahlen aus der Zauberbeschreibung, sprachunabhängig: „1,234“/„1.234“ (Tausender) = 1234, „2,5“/„2.5“ = 2.5
+-- Ergebnis: Zahlen und ihre Stelle im Text (für die Art der Wirkung)
+local function Numbers(text)
+    local list, at = {}, {}
+    for pos, raw in text:gmatch("()(%d[%d%.,]*)") do
+        raw = raw:gsub("[%.,]$", "")
+        local n
+        if raw:match("^%d+[%.,]%d%d%d$") or raw:match("^%d+[%.,]%d%d%d[%.,]%d%d%d$") then
+            n = tonumber((raw:gsub("[%.,]", "")))
+        else
+            n = tonumber((raw:gsub(",", ".")))
+        end
+        if n then list[#list + 1] = n; at[#at + 1] = pos end
+    end
+    return list, at
+end
+
+-- Art der Wirkung am Satz um die geänderte Zahl. Wortstämme je Spielsprache, klein geschrieben:
+--   * „absorb…“ im Satz = Schild („Absorbiert 120 Schaden“).
+--   * sonst zählt das Wort für Heilung oder Schaden, das der Zahl am nächsten steht (Magie dämpfen: „Schaden um
+--     bis zu 60 … und Heilzauber um bis zu 120“ – die 60 gehört zum Schaden, Meldung 2026-12-09).
+--   * Schaden, der nur verringert und nicht verursacht wird, ist Schutz = Schild (Magie dämpfen); Frostblitz
+--     („verursacht … Frostschaden und verringert das Bewegungstempo“) bleibt Schaden.
+--   Ohne Treffer nil (dann der allgemeine Pfeil).
+local KIND_WORDS = {
+    enUS = { shield = { "absorb" }, heal = { "heal" }, damage = { "damage" },
+        reduce = { "reduc" }, deal = { "deal", "causing", "inflict" } },
+    deDE = { shield = { "absorb" }, heal = { "heil" }, damage = { "schaden" },
+        reduce = { "verringer", "reduzier" }, deal = { "verursach", "fügt " } },
+    frFR = { shield = { "absorb" }, heal = { "soign", "soins" }, damage = { "dégâts" },
+        reduce = { "rédui", "diminu" }, deal = { "inflige" } },
+    esES = { shield = { "absorb" }, heal = { "cura", "sana" }, damage = { "daño" },
+        reduce = { "reduc" }, deal = { "inflige", "causa" } },
+    ptBR = { shield = { "absorv" }, heal = { "cura" }, damage = { "dano" },
+        reduce = { "reduz", "reduç" }, deal = { "caus", "inflige" } },
+    itIT = { shield = { "assorb" }, heal = { "cura", "guarisc" }, damage = { "danni", "danno" },
+        reduce = { "riduc", "riduz" }, deal = { "infligg", "provoca", "causa" } },
+    ruRU = { shield = { "поглощ" }, heal = { "исцел", "восстанавлива" }, damage = { "урон" },
+        reduce = { "сниж", "уменьш" }, deal = { "наносит", "нанося" } },
+    koKR = { shield = { "흡수" }, heal = { "치유", "회복" }, damage = { "피해" },
+        reduce = { "감소" }, deal = { "입힙니다", "입히" } },
+    zhCN = { shield = { "吸收" }, heal = { "治疗", "恢复" }, damage = { "伤害" },
+        reduce = { "降低", "减少" }, deal = { "造成" } },
+    zhTW = { shield = { "吸收" }, heal = { "治療", "恢復" }, damage = { "傷害" },
+        reduce = { "降低", "減少" }, deal = { "造成" } },
+}
+KIND_WORDS.enGB, KIND_WORDS.esMX = KIND_WORDS.enUS, KIND_WORDS.esES
+SR.KIND_WORDS = KIND_WORDS
+
+local function Has(text, list)
+    for _, w in ipairs(list) do
+        if text:find(w, 1, true) then return true end
+    end
+    return false
+end
+
+-- Abstand des nächsten Worts aus list zur Zahl [first, last] im Text (in Bytes), sonst nil
+local function Nearest(text, list, first, last)
+    local best
+    for _, w in ipairs(list) do
+        local from = 1
+        while true do
+            local a, b = text:find(w, from, true)
+            if not a then break end
+            local d = (b < first) and (first - b) or (a > last and (a - last)) or 0
+            if not best or d < best then best = d end
+            from = b + 1
+        end
+    end
+    return best
+end
+
+local function Kind(text, pos)
+    local words = KIND_WORDS[(GetLocale and GetLocale()) or "enUS"] or KIND_WORDS.enUS
+    -- Satz um die Zahl: bis zum vorigen und nächsten Satzende („. “, Zeilenumbruch); „1.234“ trennt nicht
+    local from, to = 1, #text
+    for i = pos - 1, 1, -1 do
+        local c, nextc = text:sub(i, i), text:sub(i + 1, i + 1)
+        if c == "\n" or ((c == "." or c == "!" or c == "?") and (nextc == " " or nextc == "")) then from = i + 1; break end
+    end
+    local stop = text:find("[%.!?]%s", pos) or text:find("\n", pos, true)
+    if stop then to = stop end
+    local sentence = text:sub(from, to):lower()
+    if Has(sentence, words.shield) then return "shield" end
+    local first = pos - from + 1
+    local last = first + #(text:match("^%d[%d%.,]*", pos) or "x") - 1
+    local heal, damage = Nearest(sentence, words.heal, first, last), Nearest(sentence, words.damage, first, last)
+    if damage and (not heal or damage <= heal) then
+        if Has(sentence, words.reduce) and not Has(sentence, words.deal) then return "shield" end
+        return "damage"
+    end
+    if heal then return "heal" end
+end
+SR.EffectKind = Kind
+
+local descWait = {} -- [spellID] = true: Beschreibung beim Spiel angefordert
+local function Description(spellID)
+    local text = (C_Spell and Try(C_Spell.GetSpellDescription, spellID)) or Try(GetSpellDescription, spellID)
+    if type(text) == "string" and text ~= "" then return text end
+    if not descWait[spellID] and C_Spell and C_Spell.RequestLoadSpellData then
+        descWait[spellID] = true
+        Try(C_Spell.RequestLoadSpellData, spellID)
+    end
+end
+SR.descWait = descWait
+
+local function Cost(spellID)
+    local costs = C_Spell and Try(C_Spell.GetSpellPowerCost, spellID)
+    local first = type(costs) == "table" and costs[1]
+    return type(first) == "table" and tonumber(first.cost) or nil
+end
+
+local function Percent(old, new)
+    if not (old and new) or old <= 0 or old == new then return nil end
+    local p = math.floor((new / old - 1) * 100 + 0.5)
+    if p == 0 then return nil end
+    return (p > 0 and "+" or "") .. p .. " %"
+end
+
+-- { effect = "+18 %", cost = "+12 %" } oder nil (kein gelernter Rang davor, Beschreibung fehlt/passt nicht)
+local gains = {}
+function SR.RankGain(offer)
+    local new = offer and offer.rank
+    if not (new and offer.spell and offer.spell.ranks) then return nil end
+    local old
+    for _, r in ipairs(offer.spell.ranks) do
+        if r.index < new.index and IsKnown(r.spellID) then old = r end
+    end
+    if not old then return nil end
+    local key = old.spellID .. ">" .. new.spellID
+    if gains[key] ~= nil then return gains[key] or nil end
+    local a, b = Description(old.spellID), Description(new.spellID)
+    if not (a and b) then return nil end -- kommt nach SPELL_DATA_LOAD_RESULT
+    local na, nb, at = Numbers(a), Numbers(b)
+    local effect, kind
+    if #na == #nb then
+        for i = 1, #na do
+            if na[i] ~= nb[i] then
+                effect = Percent(na[i], nb[i])
+                kind = effect and Kind(b, at[i])
+                break
+            end
+        end
+    end
+    local result = { effect = effect, kind = kind, cost = Percent(Cost(old.spellID), Cost(new.spellID)), old = old }
+    if not (result.effect or result.cost) then result = false end
+    gains[key] = result
+    return result or nil
+end
+
+-- Kurztext für die Buchseite: Symbol + Prozent (Pfeil = Wirkung, Tropfen = Kosten), in der Schrift der Rangzeile.
+-- Kein Farbtext: hellgrün/grau war auf dem Pergament kaum lesbar (Meldung 2026-12-09).
+local function Icon(file) return "|TInterface\\AddOns\\SpellRankUp\\Media\\" .. file .. ":16:16|t " end
+local KIND_ICON = { damage = Icon("Damage"), heal = Icon("Heal"), shield = Icon("Shield") } -- sonst der Pfeil
+local GAIN_ICON, COST_ICON = Icon("Effect"), Icon("Cost")
+SR.KIND_ICON = KIND_ICON
+function SR.GainText(offer)
+    local g = SR.RankGain(offer)
+    if not g then return nil end
+    local parts = {}
+    if g.effect then parts[#parts + 1] = (KIND_ICON[g.kind or ""] or GAIN_ICON) .. g.effect end
+    if g.cost then parts[#parts + 1] = COST_ICON .. g.cost end
+    return table.concat(parts, "   ")
+end
+
 -- Summe der Preise (mitgeliefert oder vom Lehrer gesehen); „+?“ dahinter, wenn welche fehlen
 function SR.Price(offers)
     local sum, known, missing = 0, false, false
@@ -378,17 +562,96 @@ end
 -- angehängte Zeilen gingen dabei verloren.
 local hints = setmetatable({}, { __mode = "k" })
 function SR.AddSkipHint(button, find) hints[button] = find end
+local gainHints = {} -- [eigener Knopf] = function(Knopf) -> offer, dessen Vorher/nachher in den Tooltip soll
+function SR.AddGainHint(button, find) gainHints[button] = find end
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
     TooltipDataProcessor.AddTooltipPostCall(TooltipDataProcessor.AllTypes, function(tooltip)
         if tooltip ~= GameTooltip then return end
         local owner = Try(tooltip.GetOwner, tooltip)
+        -- Vorher/nachher ausgeschrieben (auf der Buchseite stehen nur Symbol + Prozent)
+        local offer = owner and gainHints[owner] and gainHints[owner](owner)
+        local g = offer and SR.RankGain(offer)
+        if g then
+            local label = SR.RankLabel(g.old)
+            tooltip:AddLine(" ")
+            local what = (g.kind == "damage" and L["Schaden gegenüber %s: %s"]) or (g.kind == "heal" and L["Heilung gegenüber %s: %s"])
+                or (g.kind == "shield" and L["Schild gegenüber %s: %s"]) or L["Wirkung gegenüber %s: %s"]
+            if g.effect then tooltip:AddLine(what:format(label, g.effect), 0.4, 1, 0.4) end
+            if g.cost then tooltip:AddLine(L["Kosten gegenüber %s: %s"]:format(label, g.cost), 0.5, 0.75, 1) end
+        end
         local find = owner and hints[owner]
         local key = find and find(owner)
         if not key then return end
         tooltip:AddLine(" ")
         tooltip:AddLine(SR.IsSkipped(key) and L["Rechtsklick: wieder lernen"] or L["Rechtsklick: nicht lernen"], 0.4, 1, 0.4)
     end)
+end
+
+-- Zauber-Tooltips (Zauberbuch, Aktionsleisten): nächster Rang mit Stufe und Preis, „Höchster Rang“ oder der
+-- schon gelernte höhere Rang; auf Aktionsknöpfen dazu der Hinweis aufs Mausrad. Nicht auf unseren eigenen
+-- Knöpfen (die haben ihren Hinweis schon).
+function SR.AddRankLines(tooltip, spellID, owner)
+    local rank = type(spellID) == "number" and SR.RankByID(spellID)
+    local plan = rank and SR.TrainingPlan()
+    if not plan then return end
+    -- vor der ersten eigenen Zeile eine Leerzeile, damit sie sich vom Spieltext absetzt
+    local first = true
+    local function Add(text, r, g, b)
+        if first then tooltip:AddLine(" "); first = false end
+        tooltip:AddLine(text, r, g, b)
+    end
+    local spell, known = rank.spell, 0
+    local top
+    for _, r in ipairs(spell.ranks) do
+        if IsKnown(r.spellID) then top, known = r, known + 1 end
+    end
+    if top and top.index > rank.index then
+        Add(L["Du kennst schon %s"]:format(SR.RankLabel(top)), 0.6, 0.8, 1)
+    else
+        local nextOffer, ready
+        for _, key in ipairs({ "ready", "upcoming", "skipped" }) do
+            for _, offer in ipairs(plan[key]) do
+                if offer.spell == spell and offer.rank.index > rank.index
+                    and (not nextOffer or offer.rank.index < nextOffer.rank.index) then
+                    nextOffer, ready = offer, key == "ready"
+                end
+            end
+        end
+        if nextOffer then
+            local label = SR.RankLabel(nextOffer.rank)
+            local text = ready and L["Nächster Rang: %s · jetzt lernbar"]:format(label)
+                or L["Nächster Rang: %s · Stufe %d"]:format(label, nextOffer.level)
+            local price = SR.Price({ nextOffer })
+            if price ~= "" then text = text .. " · " .. price end
+            if nextOffer.skipped then text = text .. " " .. L["(nicht lernen)"] end
+            if ready then Add(text, 0.4, 1, 0.4) else Add(text, 1, 0.82, 0) end
+        elseif rank.index == #spell.ranks then
+            Add(L["Höchster Rang"], 0.6, 0.8, 1)
+        end
+    end
+    if known > 1 and SR.db and SR.db.wheel and owner and SR.SlotOf and SR.SlotOf(owner) then
+        Add(L["Umschalt + Mausrad: Rang wechseln"], 0.6, 0.6, 0.6)
+    end
+end
+
+local SPELL_TIP = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Spell
+local MACRO_TIP = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Macro
+if SPELL_TIP and TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
+    -- Liegt ein Makro auf dem Knopf, zählt der Rang aus dem Makrotext (das Spiel meldet dort je nach Makro
+    -- einen Zauber- oder einen Makro-Tooltip, ohne verlässlichen Rang)
+    local function Add(tooltip, data, kind)
+        if tooltip ~= GameTooltip or type(data) ~= "table" or data.type ~= kind then return end
+        local owner = Try(tooltip.GetOwner, tooltip)
+        if owner and hints[owner] then return end
+        local macroSpell = owner and SR.MacroSpellAt and SR.MacroSpellAt(owner)
+        local id = macroSpell or (kind == SPELL_TIP and data.id)
+        if id then pcall(SR.AddRankLines, tooltip, id, owner) end
+    end
+    TooltipDataProcessor.AddTooltipPostCall(SPELL_TIP, function(tooltip, data) Add(tooltip, data, SPELL_TIP) end)
+    if MACRO_TIP then
+        TooltipDataProcessor.AddTooltipPostCall(MACRO_TIP, function(tooltip, data) Add(tooltip, data, MACRO_TIP) end)
+    end
 end
 
 ---------------------------------------------------------------------------------------------------
