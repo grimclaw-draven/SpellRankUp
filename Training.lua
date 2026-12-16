@@ -246,8 +246,10 @@ end
 local KIND_WORDS = {
     enUS = { shield = { "absorb" }, heal = { "heal" }, damage = { "damage" },
         reduce = { "reduc" }, deal = { "deal", "causing", "inflict" } },
+    -- ignore: Wörter, die ein Stichwort enthalten, aber nichts bedeuten („Heiligschaden“ ist keine Heilung, Weihe;
+    -- Meldung 2026-12-17)
     deDE = { shield = { "absorb" }, heal = { "heil" }, damage = { "schaden" },
-        reduce = { "verringer", "reduzier" }, deal = { "verursach", "fügt " } },
+        reduce = { "verringer", "reduzier" }, deal = { "verursach", "fügt " }, ignore = { "heilig" } },
     frFR = { shield = { "absorb" }, heal = { "soign", "soins" }, damage = { "dégâts" },
         reduce = { "rédui", "diminu" }, deal = { "inflige" } },
     esES = { shield = { "absorb" }, heal = { "cura", "sana" }, damage = { "daño" },
@@ -302,6 +304,9 @@ local function Kind(text, pos)
     local stop = text:find("[%.!?]%s", pos) or text:find("\n", pos, true)
     if stop then to = stop end
     local sentence = text:sub(from, to):lower()
+    for _, w in ipairs(words.ignore or {}) do
+        sentence = sentence:gsub(w, ("_"):rep(#w)) -- gleich lang, damit die Lage der Zahl stimmt
+    end
     if Has(sentence, words.shield) then return "shield" end
     local first = pos - from + 1
     local last = first + #(text:match("^%d[%d%.,]*", pos) or "x") - 1
