@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 – comparison icon for holy damage
+
+- Fixed: spells that deal holy damage, such as Consecration, showed the healing icon in the German client
+
 ## 1.3.0 – action bars, macros and comparisons
 
 - New: "Check action bars" window (gear icon on the spellbook page or `/spellrankup check`) lists old ranks on your bars – left-click replaces, right-click keeps a rank, "Replace all" (`/spellrankup fix`)

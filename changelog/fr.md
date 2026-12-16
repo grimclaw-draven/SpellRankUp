@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 – icône de comparaison pour les dégâts du Sacré
+
+- Corrigé : dans le client allemand, les sorts infligeant des dégâts du Sacré, comme Consécration, affichaient l’icône de soins
+
 ## 1.3.0 – barres, macros et comparaisons
 
 - Nouveau : la fenêtre « Vérifier les barres » (roue dentée sur la page du grimoire ou `/spellrankup check`) liste les anciens rangs de vos barres – clic gauche pour remplacer, clic droit pour garder un rang, « Tout remplacer » (`/spellrankup fix`)

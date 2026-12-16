@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 – ícone de comparação com dano Sagrado
+
+- Corrigido: no cliente alemão, feitiços de dano Sagrado como Consagração mostravam o ícone de cura
+
 ## 1.3.0 – barras, macros e comparações
 
 - Novo: a janela "Verificar barras" (engrenagem na página do grimório ou `/spellrankup check`) lista graus antigos nas suas barras – clique esquerdo substitui, clique direito mantém um grau, "Substituir tudo" (`/spellrankup fix`)

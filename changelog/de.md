@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 – Vergleichssymbol bei Heiligschaden
+
+- Behoben: Zauber mit Heiligschaden wie Weihe zeigten im Vergleich das Heilungssymbol statt des Schadenssymbols
+
 ## 1.3.0 – Leisten, Makros und Vergleiche
 
 - Neu: Fenster „Leisten prüfen“ (Zahnrad auf der Buchseite oder `/spellrankup check`) listet alte Ränge auf deinen Leisten – Linksklick ersetzt, Rechtsklick behält einen Rang, „Alle ersetzen“ (`/spellrankup fix`)

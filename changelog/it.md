@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 – icona di confronto per i danni Sacri
+
+- Corretto: nel client tedesco gli incantesimi con danni Sacri, come Consacrazione, mostravano l’icona della cura
+
 ## 1.3.0 – barre, macro e confronti
 
 - Nuovo: la finestra "Controlla barre" (ingranaggio sulla pagina del libro o `/spellrankup check`) elenca i gradi vecchi sulle tue barre – clic sinistro sostituisce, clic destro tiene un grado, "Sostituisci tutti" (`/spellrankup fix`)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 – icono de comparación con daño Sagrado
+
+- Corregido: en el cliente alemán, los hechizos de daño Sagrado como Consagración mostraban el icono de sanación
+
 ## 1.3.0 – barras, macros y comparaciones
 
 - Nuevo: la ventana «Revisar barras» (engranaje en la página del libro o `/spellrankup check`) muestra los rangos antiguos de tus barras: clic izquierdo sustituye, clic derecho conserva un rango, «Sustituir todo» (`/spellrankup fix`)
