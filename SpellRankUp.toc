@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 16002
 ## Title: SpellRankUp
 ## Notes: Puts a newly learned spell rank on your action bars in place of the old rank, and shows which ranks your trainer has for you
 ## Notes-deDE: Legt einen neu gelernten Zauberrang anstelle des alten Rangs auf die Aktionsleisten und zeigt, welche Ränge der Lehrer für dich hat
