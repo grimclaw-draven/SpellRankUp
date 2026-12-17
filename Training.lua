@@ -823,14 +823,21 @@ local function Visible()
     return list
 end
 
+-- Indices past the real list (the profession step "Alchimiegeselle" sits there) keep their distance to
+-- the end of the list: real count + k <-> visible count + k.
 local function ToReal(shown)
     if type(shown) ~= "number" or shown <= 0 or not original.GetNumTrainerServices then return shown end
-    return Visible()[shown] or (shown + 100000) -- unknown index: into the void
+    local list = Visible()
+    if list[shown] then return list[shown] end
+    if shown > #list then return (visibleOf or 0) + shown - #list end
+    return shown + 100000 -- unknown index: into the void
 end
 
 local function ToShown(real)
     if type(real) ~= "number" or real <= 0 then return real end
-    for shown, r in ipairs(Visible()) do
+    local list = Visible()
+    if real > (visibleOf or 0) then return #list + real - (visibleOf or 0) end
+    for shown, r in ipairs(list) do
         if r == real then return shown end
     end
     return 0
