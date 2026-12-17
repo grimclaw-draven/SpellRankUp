@@ -1,16 +1,16 @@
--- SpellRankUp: Ränge beim Lehrer.
---   * Welche Ränge der Char jetzt beim Lehrer lernen kann und welche als Nächstes kommen (SR.TrainingPlan).
---   * „Nicht lernen“ je Zauber und Char, mit Sperre beim Lernen (BuyTrainerService), per Rechtsklick.
---   * Beim Lehrer: Preise und Angebot merken (accountweit), beim Tierausbilder auch unbekannte Fähigkeiten.
---   * Hexenmeister: Grimoires des Dämonenausbilders (Händler).
--- Daten: RankData.lua, PetData.lua.
+-- SpellRankUp: ranks at the trainer.
+--   * Which ranks the char can learn at the trainer now and which come next (SR.TrainingPlan).
+--   * "Nicht lernen" per spell and char, with a lock on learning (BuyTrainerService), via right-click.
+--   * At the trainer: remember prices and offers (account-wide), at the pet trainer also unknown abilities.
+--   * Warlock: grimoires of the demon trainer (vendor).
+-- Data: RankData.lua, PetData.lua.
 local _, SR = ...
 local L = SR.L
 
 ---------------------------------------------------------------------------------------------------
--- Hilfen
+-- Helpers
 ---------------------------------------------------------------------------------------------------
--- Ruft fn geschützt auf; nil bei Fehler oder fehlender Funktion
+-- Calls fn protected; nil on error or missing function
 local function Try(fn, ...)
     if type(fn) ~= "function" then return nil end
     local ok, a, b, c, d = pcall(fn, ...)
@@ -25,16 +25,16 @@ end
 
 local function Saved()
     SpellRankUpDB = SpellRankUpDB or {}
-    SpellRankUpDB.trainerCosts = SpellRankUpDB.trainerCosts or {}   -- [spellID] = Kupfer
-    SpellRankUpDB.trainerOffers = SpellRankUpDB.trainerOffers or {} -- [Klassenkürzel] = { [spellID] = Stufe }
-    SpellRankUpDB.petSkills = SpellRankUpDB.petSkills or {}         -- [spellID] = { name, rank, level } (Tierausbilder)
+    SpellRankUpDB.trainerCosts = SpellRankUpDB.trainerCosts or {}   -- [spellID] = copper
+    SpellRankUpDB.trainerOffers = SpellRankUpDB.trainerOffers or {} -- [class token] = { [spellID] = level }
+    SpellRankUpDB.petSkills = SpellRankUpDB.petSkills or {}         -- [spellID] = { name, rank, level } (pet trainer)
     return SpellRankUpDB
 end
 
 local function SavedChar()
     SpellRankUpCharDB = SpellRankUpCharDB or {}
-    SpellRankUpCharDB.skip = SpellRankUpCharDB.skip or {} -- [Schlüssel] = true
-    SpellRankUpCharDB.petKnown = SpellRankUpCharDB.petKnown or {} -- [spellID] = true: beim Tierausbilder gelernt bzw. kann ein Dämon
+    SpellRankUpCharDB.skip = SpellRankUpCharDB.skip or {} -- [key] = true
+    SpellRankUpCharDB.petKnown = SpellRankUpCharDB.petKnown or {} -- [spellID] = true: learned at the pet trainer or known by a demon
     return SpellRankUpCharDB
 end
 
@@ -44,10 +44,10 @@ local function ClassFile()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Zauber der eigenen Klasse (aus RankData.lua)
+-- Spells of the player's own class (from RankData.lua)
 ---------------------------------------------------------------------------------------------------
--- spells: Liste der Zauber; jeder Rang kennt seinen Zauber (rank.spell) und seine Nummer (rank.index).
--- Gespeicherte Schlüssel tragen das Klassenkürzel: "warrior-rend".
+-- spells: list of spells; each rank knows its spell (rank.spell) and its number (rank.index).
+-- Stored keys carry the class token: "warrior-rend".
 local spells, spellsOf, rankByID
 
 local function ClassSpells()
@@ -75,24 +75,24 @@ local function ClassSpells()
 end
 SR.ClassSpells = ClassSpells
 
--- Rang (aus den Daten) zu einer Zauber-ID, oder nil
+-- Rank (from the data) for a spell ID, or nil
 function SR.RankByID(spellID)
     ClassSpells()
     return rankByID and rankByID[spellID]
 end
 
 ---------------------------------------------------------------------------------------------------
--- Fähigkeiten der Begleiter: Tiere des Jägers, Dämonen des Hexenmeisters
+-- Pet abilities: hunter pets, warlock demons
 ---------------------------------------------------------------------------------------------------
--- Gleicher Aufbau wie die Zauber aus RankData.lua, dazu pet = true. Daten: PetData.lua.
---   Jäger: Tierfähigkeiten (Schlüssel "pet-growl"), separate = true: jeder Rang zählt einzeln als gelernt. Was der
---     Tierausbilder darüber hinaus zeigt (ReadPetTrainer), kommt dazu, unter demselben Namen zur selben
---     Fähigkeit, sonst mit dem Schlüssel "name:…" wie beim Ausblenden im Lehrerfenster (Subject).
---   Hexenmeister: Grimoires (Schlüssel "demon-firebolt"), gelernt siehe ReadDemon.
+-- Same structure as the spells from RankData.lua, plus pet = true. Data: PetData.lua.
+--   Hunter: pet abilities (key "pet-growl"), separate = true: each rank counts as learned on its own. What the
+--     pet trainer shows beyond that (ReadPetTrainer) is added, under the same name to the same
+--     ability, otherwise with the key "name:…" like when hiding in the trainer window (Subject).
+--   Warlock: grimoires (key "demon-firebolt"), learned see ReadDemon.
 local petSpells
-local petRanks, petByName = {}, {} -- Jäger: [spellID] = Rang, [Name im Spiel] = Fähigkeit
-local demonRanks = {} -- alle Ränge der Dämonenzauber
-local demonItems = {} -- [itemID des Grimoires] = Rang
+local petRanks, petByName = {}, {} -- hunter: [spellID] = rank, [name in game] = ability
+local demonRanks = {} -- all ranks of the demon spells
+local demonItems = {} -- [itemID of the grimoire] = rank
 
 local function DemonSpells()
     local list = SR.DEMON_DATA and SR.DEMON_DATA() or {}
@@ -130,7 +130,7 @@ local function PetSpells()
     for id, s in pairs(type(skills) == "table" and skills or {}) do
         local rank = petRanks[id]
         if rank then
-            if s.level > 0 then rank.level = s.level end -- die Stufe des Ausbilders gilt
+            if s.level > 0 then rank.level = s.level end -- the trainer's level applies
         else
             local spell = petByName[s.name]
             if not spell then
@@ -153,7 +153,7 @@ local function PetSpells()
     return petSpells
 end
 
--- Fähigkeit eines Tieres zu einem Angebot (Zauber-ID oder Name), nur beim Jäger
+-- Pet ability for an offer (spell ID or name), hunter only
 local function PetSkill(id, name)
     if ClassFile() ~= "HUNTER" then return nil end
     PetSpells()
@@ -161,7 +161,7 @@ local function PetSkill(id, name)
     return rank and rank.spell or petByName[name or ""], rank
 end
 
--- Tierfähigkeit gelernt? Beim Ausbilder gemerkt, oder der Jäger kennt sie bzw. den Zauber, den er dabei lernt
+-- Pet ability learned? Remembered at the trainer, or the hunter knows it or the spell he learns with it
 local function IsKnownOrPet(spellID)
     if SavedChar().petKnown[spellID] or IsKnown(spellID) then return true end
     local rank = petRanks[spellID]
@@ -169,9 +169,9 @@ local function IsKnownOrPet(spellID)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Texte
+-- Texts
 ---------------------------------------------------------------------------------------------------
--- Name in der Spielsprache, sonst der englische aus den Daten
+-- Name in the game language, otherwise the English one from the data
 function SR.SpellLabel(spell, spellID)
     local id = spellID or spell.ranks[1].spellID
     local n = (C_Spell and Try(C_Spell.GetSpellName, id)) or Try(GetSpellInfo, id)
@@ -184,7 +184,7 @@ function SR.RankLabel(rank)
     return rank.rank and L["Rang %d"]:format(rank.rank) or ""
 end
 
--- „Name Rang 3“ (ohne Rang nur der Name)
+-- "Name Rang 3" (without rank only the name)
 function SR.OfferLabel(offer)
     local name, rank = SR.SpellLabel(offer.spell, offer.rank.spellID), SR.RankLabel(offer.rank)
     return rank ~= "" and (name .. " " .. rank) or name
@@ -200,27 +200,27 @@ function SR.Coins(copper)
     return Try(fn, copper) or tostring(copper)
 end
 
--- Summe der bekannten Preise in Kupfer
+-- Sum of known prices in copper
 function SR.Sum(offers)
     local sum = 0
     for _, offer in ipairs(offers) do sum = sum + (offer.cost or 0) end
     return sum
 end
 
--- Gold des Chars in Kupfer
+-- Gold of the char in copper
 function SR.Money() return Try(GetMoney) or 0 end
 
--- Preis rot, wenn das Gold nicht reicht
+-- price red if the gold is not enough
 function SR.Afford(text, copper)
     if text == "" or (copper or 0) <= SR.Money() then return text end
     return "|cffc41e1e" .. text .. "|r"
 end
 
 ---------------------------------------------------------------------------------------------------
--- Vorher/nachher: was ein lernbarer Rang gegenüber dem höchsten gelernten bringt (nur Buchseite, „jetzt lernbar“)
+-- Before/after: what a learnable rank brings over the highest learned one (book page only, "jetzt lernbar")
 ---------------------------------------------------------------------------------------------------
--- Zahlen aus der Zauberbeschreibung, sprachunabhängig: „1,234“/„1.234“ (Tausender) = 1234, „2,5“/„2.5“ = 2.5
--- Ergebnis: Zahlen und ihre Stelle im Text (für die Art der Wirkung)
+-- Numbers from the spell description, language-independent: "1,234"/"1.234" (thousands) = 1234, "2,5"/"2.5" = 2.5
+-- Result: numbers and their position in the text (for the kind of effect)
 local function Numbers(text)
     local list, at = {}, {}
     for pos, raw in text:gmatch("()(%d[%d%.,]*)") do
@@ -236,18 +236,18 @@ local function Numbers(text)
     return list, at
 end
 
--- Art der Wirkung am Satz um die geänderte Zahl. Wortstämme je Spielsprache, klein geschrieben:
---   * „absorb…“ im Satz = Schild („Absorbiert 120 Schaden“).
---   * sonst zählt das Wort für Heilung oder Schaden, das der Zahl am nächsten steht (Magie dämpfen: „Schaden um
---     bis zu 60 … und Heilzauber um bis zu 120“ – die 60 gehört zum Schaden, Meldung 2026-12-09).
---   * Schaden, der nur verringert und nicht verursacht wird, ist Schutz = Schild (Magie dämpfen); Frostblitz
---     („verursacht … Frostschaden und verringert das Bewegungstempo“) bleibt Schaden.
---   Ohne Treffer nil (dann der allgemeine Pfeil).
+-- Kind of effect from the sentence around the changed number. Word stems per game language, lower case:
+--   * "absorb…" in the sentence = shield ("Absorbiert 120 Schaden").
+--   * otherwise the word for healing or damage closest to the number counts (Dampen Magic: "Schaden um
+--     bis zu 60 … und Heilzauber um bis zu 120" – the 60 belongs to damage, report 2026-12-09).
+--   * Damage that is only reduced and not dealt is protection = shield (Dampen Magic); Frostbolt
+--     ("verursacht … Frostschaden und verringert das Bewegungstempo") stays damage.
+--   No match: nil (then the generic arrow).
 local KIND_WORDS = {
     enUS = { shield = { "absorb" }, heal = { "heal" }, damage = { "damage" },
         reduce = { "reduc" }, deal = { "deal", "causing", "inflict" } },
-    -- ignore: Wörter, die ein Stichwort enthalten, aber nichts bedeuten („Heiligschaden“ ist keine Heilung, Weihe;
-    -- Meldung 2026-12-17)
+    -- ignore: words that contain a keyword but mean nothing ("Heiligschaden" is not healing, Consecration;
+    -- report 2026-12-17)
     deDE = { shield = { "absorb" }, heal = { "heil" }, damage = { "schaden" },
         reduce = { "verringer", "reduzier" }, deal = { "verursach", "fügt " }, ignore = { "heilig" } },
     frFR = { shield = { "absorb" }, heal = { "soign", "soins" }, damage = { "dégâts" },
@@ -277,7 +277,7 @@ local function Has(text, list)
     return false
 end
 
--- Abstand des nächsten Worts aus list zur Zahl [first, last] im Text (in Bytes), sonst nil
+-- Distance of the nearest word from list to the number [first, last] in the text (in bytes), else nil
 local function Nearest(text, list, first, last)
     local best
     for _, w in ipairs(list) do
@@ -295,7 +295,7 @@ end
 
 local function Kind(text, pos)
     local words = KIND_WORDS[(GetLocale and GetLocale()) or "enUS"] or KIND_WORDS.enUS
-    -- Satz um die Zahl: bis zum vorigen und nächsten Satzende („. “, Zeilenumbruch); „1.234“ trennt nicht
+    -- Sentence around the number: up to the previous and next sentence end (". ", line break); "1.234" does not split
     local from, to = 1, #text
     for i = pos - 1, 1, -1 do
         local c, nextc = text:sub(i, i), text:sub(i + 1, i + 1)
@@ -305,7 +305,7 @@ local function Kind(text, pos)
     if stop then to = stop end
     local sentence = text:sub(from, to):lower()
     for _, w in ipairs(words.ignore or {}) do
-        sentence = sentence:gsub(w, ("_"):rep(#w)) -- gleich lang, damit die Lage der Zahl stimmt
+        sentence = sentence:gsub(w, ("_"):rep(#w)) -- same length, so the position of the number stays correct
     end
     if Has(sentence, words.shield) then return "shield" end
     local first = pos - from + 1
@@ -319,7 +319,7 @@ local function Kind(text, pos)
 end
 SR.EffectKind = Kind
 
-local descWait = {} -- [spellID] = true: Beschreibung beim Spiel angefordert
+local descWait = {} -- [spellID] = true: description requested from the game
 local function Description(spellID)
     local text = (C_Spell and Try(C_Spell.GetSpellDescription, spellID)) or Try(GetSpellDescription, spellID)
     if type(text) == "string" and text ~= "" then return text end
@@ -343,7 +343,7 @@ local function Percent(old, new)
     return (p > 0 and "+" or "") .. p .. " %"
 end
 
--- { effect = "+18 %", cost = "+12 %" } oder nil (kein gelernter Rang davor, Beschreibung fehlt/passt nicht)
+-- { effect = "+18 %", cost = "+12 %" } or nil (no learned rank before, description missing/does not match)
 local gains = {}
 function SR.RankGain(offer)
     local new = offer and offer.rank
@@ -356,7 +356,7 @@ function SR.RankGain(offer)
     local key = old.spellID .. ">" .. new.spellID
     if gains[key] ~= nil then return gains[key] or nil end
     local a, b = Description(old.spellID), Description(new.spellID)
-    if not (a and b) then return nil end -- kommt nach SPELL_DATA_LOAD_RESULT
+    if not (a and b) then return nil end -- arrives after SPELL_DATA_LOAD_RESULT
     local na, nb, at = Numbers(a), Numbers(b)
     local effect, kind
     if #na == #nb then
@@ -374,10 +374,10 @@ function SR.RankGain(offer)
     return result or nil
 end
 
--- Kurztext für die Buchseite: Symbol + Prozent (Pfeil = Wirkung, Tropfen = Kosten), in der Schrift der Rangzeile.
--- Kein Farbtext: hellgrün/grau war auf dem Pergament kaum lesbar (Meldung 2026-12-09).
+-- Short text for the book page: icon + percent (arrow = effect, drop = cost), in the font of the rank row.
+-- No colored text: light green/gray was barely readable on the parchment (report 2026-12-09).
 local function Icon(file) return "|TInterface\\AddOns\\SpellRankUp\\Media\\" .. file .. ":16:16|t " end
-local KIND_ICON = { damage = Icon("Damage"), heal = Icon("Heal"), shield = Icon("Shield") } -- sonst der Pfeil
+local KIND_ICON = { damage = Icon("Damage"), heal = Icon("Heal"), shield = Icon("Shield") } -- otherwise the arrow
 local GAIN_ICON, COST_ICON = Icon("Effect"), Icon("Cost")
 SR.KIND_ICON = KIND_ICON
 function SR.GainText(offer)
@@ -389,7 +389,7 @@ function SR.GainText(offer)
     return table.concat(parts, "   ")
 end
 
--- Summe der Preise (mitgeliefert oder vom Lehrer gesehen); „+?“ dahinter, wenn welche fehlen
+-- Sum of prices (bundled or seen at the trainer); "+?" appended if some are missing
 function SR.Price(offers)
     local sum, known, missing = 0, false, false
     for _, offer in ipairs(offers) do
@@ -400,10 +400,10 @@ function SR.Price(offers)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Plan: was der Lehrer jetzt und demnächst für den Char hat
+-- Plan: what the trainer has for the char now and soon
 ---------------------------------------------------------------------------------------------------
--- Höchster gelernter Rang eines Zaubers (0 = keiner). Kennt der Char einen Zauber, der ihn im
--- Zauberbuch ersetzt (Terrorbärgestalt für Bärengestalt), gilt er als ganz gelernt.
+-- Highest learned rank of a spell (0 = none). If the char knows a spell that replaces it in the
+-- spellbook (Dire Bear Form for Bear Form), it counts as fully learned.
 local function TopKnown(spell, known)
     for i = #spell.ranks, 1, -1 do
         if known(spell.ranks[i].spellID) then return i end
@@ -414,9 +414,9 @@ local function TopKnown(spell, known)
     return 0
 end
 
--- Hat der Lehrer diesen Rang nachweislich nicht? Ja, wenn eine gemerkte Lehrerliste einen höheren Rang
--- desselben Zaubers nennt, ihn selbst aber nicht. (Lehrer im Startgebiet nennen die höheren Ränge gar
--- nicht und sagen deshalb nichts.)
+-- Does the trainer provably not have this rank? Yes, if a remembered trainer list names a higher rank
+-- of the same spell but not this one. (Trainers in starting zones do not list the higher ranks at
+-- all and therefore say nothing.)
 local function NotAtTrainer(spell, index, offers)
     if not offers or offers[spell.ranks[index].spellID] then return false end
     for i = index + 1, #spell.ranks do
@@ -425,9 +425,9 @@ local function NotAtTrainer(spell, index, offers)
     return false
 end
 
--- Die Ränge eines Zaubers, die der Char noch beim Lehrer lernen kann (Ränge vom Talent, automatisch beim
--- Stufenaufstieg, aus Quests oder Büchern zählen nicht, außer ein Lehrer hat sie angeboten).
--- Ergebnis: Liste von { spell, rank, level }, Rang aufsteigend, und der höchste gelernte Rang.
+-- The ranks of a spell the char can still learn at the trainer (ranks from talents, automatic on
+-- level-up, from quests or books do not count, unless a trainer has offered them).
+-- Result: list of { spell, rank, level }, rank ascending, and the highest learned rank.
 local function OpenRanks(spell, char)
     if spell.talent == "only" then return {}, 0 end
     if spell.raceSet and not spell.raceSet[char.race] then return {}, 0 end
@@ -461,21 +461,21 @@ local function ByLevel(a, b)
     return a.rank.index < b.rank.index
 end
 
--- char: level, race, known(spellID), skip { [Schlüssel] = true }, cost(spellID), offers { [spellID] = Stufe }
--- Ergebnis:
---   ready     jetzt lernbar (ohne „nicht lernen“), nach Stufe und Name
---   upcoming  spätere Stufen (ohne „nicht lernen“)
---   learned   schon gelernte Ränge (ohne Ränge vom Talent und ohne „nicht lernen“)
---   skipped   je Zauber auf „nicht lernen“ der erste offene Rang
---   upgrades  [spellID des höchsten gelernten Rangs] = nächster jetzt lernbarer Rang (für den Glow)
--- Ein Eintrag (offer): { spell, rank, level, cost, skipped, new = erster Rang eines neuen Zaubers, learned }
+-- char: level, race, known(spellID), skip { [key] = true }, cost(spellID), offers { [spellID] = level }
+-- Result:
+--   ready     learnable now (without "nicht lernen"), by level and name
+--   upcoming  later levels (without "nicht lernen")
+--   learned   already learned ranks (without talent ranks and without "nicht lernen")
+--   skipped   per spell on "nicht lernen" the first open rank
+--   upgrades  [spellID of the highest learned rank] = next rank learnable now (for the glow)
+-- An entry (offer): { spell, rank, level, cost, skipped, new = first rank of a new spell, learned }
 function SR.MakePlan(list, char)
     local plan = { level = char.level, ready = {}, upcoming = {}, learned = {}, skipped = {}, upgrades = {} }
     for _, spell in ipairs(list or {}) do
         local open, top = OpenRanks(spell, char)
         local skipped = char.skip and char.skip[spell.id] or false
         for _, offer in ipairs(open) do
-            -- der Preis, den ein Lehrer genannt hat (mit Rabatt), geht dem mitgelieferten vor
+            -- the price a trainer has shown (with discount) takes precedence over the bundled one
             offer.cost = char.cost and char.cost(offer.rank.spellID) or offer.rank.cost
             offer.skipped = skipped
         end
@@ -508,7 +508,7 @@ function SR.MakePlan(list, char)
     return plan
 end
 
-local levelUpTo -- Stufe aus PLAYER_LEVEL_UP, bis UnitLevel nachzieht
+local levelUpTo -- level from PLAYER_LEVEL_UP until UnitLevel catches up
 local function CharLevel()
     local level = UnitLevel("player") or 1
     return (levelUpTo and levelUpTo > level) and levelUpTo or level
@@ -540,7 +540,7 @@ function SR.TrainingPlan()
     return cached
 end
 
--- Plan verwerfen und alle Anzeigen auffrischen
+-- Discard the plan and refresh all displays
 SR.trainingListeners = SR.trainingListeners or {}
 function SR.TrainingChanged()
     cached = nil
@@ -548,7 +548,7 @@ function SR.TrainingChanged()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Nicht lernen
+-- Do not learn
 ---------------------------------------------------------------------------------------------------
 function SR.IsSkipped(id) return SavedChar().skip[id] and true or false end
 
@@ -562,19 +562,19 @@ function SR.ToggleSkip(spell)
     SR.SetSkipped(spell.id, not SR.IsSkipped(spell.id), SR.SpellLabel(spell))
 end
 
--- Hinweis „Rechtsklick: …“ im Tooltip eines Knopfs; find(Knopf) liefert den Schlüssel seines Zaubers oder nil. Er kommt über
--- Blizzards Tooltip-Schnittstelle: lädt das Spiel Zauberdaten nach, baut es den Tooltip neu auf, und einfach
--- angehängte Zeilen gingen dabei verloren.
+-- Hint "Rechtsklick: …" in a button's tooltip; find(button) returns the key of its spell or nil. It comes via
+-- Blizzard's tooltip API: when the game loads spell data later, it rebuilds the tooltip, and simply
+-- appended lines would get lost.
 local hints = setmetatable({}, { __mode = "k" })
 function SR.AddSkipHint(button, find) hints[button] = find end
-local gainHints = {} -- [eigener Knopf] = function(Knopf) -> offer, dessen Vorher/nachher in den Tooltip soll
+local gainHints = {} -- [own button] = function(button) -> offer whose before/after goes into the tooltip
 function SR.AddGainHint(button, find) gainHints[button] = find end
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
     TooltipDataProcessor.AddTooltipPostCall(TooltipDataProcessor.AllTypes, function(tooltip)
         if tooltip ~= GameTooltip then return end
         local owner = Try(tooltip.GetOwner, tooltip)
-        -- Vorher/nachher ausgeschrieben (auf der Buchseite stehen nur Symbol + Prozent)
+        -- before/after written out (the book page only shows icon + percent)
         local offer = owner and gainHints[owner] and gainHints[owner](owner)
         local g = offer and SR.RankGain(offer)
         if g then
@@ -593,14 +593,14 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
     end)
 end
 
--- Zauber-Tooltips (Zauberbuch, Aktionsleisten): nächster Rang mit Stufe und Preis, „Höchster Rang“ oder der
--- schon gelernte höhere Rang; auf Aktionsknöpfen dazu der Hinweis aufs Mausrad. Nicht auf unseren eigenen
--- Knöpfen (die haben ihren Hinweis schon).
+-- Spell tooltips (spellbook, action bars): next rank with level and price, "Höchster Rang" or the
+-- already learned higher rank; on action buttons also the mouse wheel hint. Not on our own
+-- buttons (they already have their hint).
 function SR.AddRankLines(tooltip, spellID, owner)
     local rank = type(spellID) == "number" and SR.RankByID(spellID)
     local plan = rank and SR.TrainingPlan()
     if not plan then return end
-    -- vor der ersten eigenen Zeile eine Leerzeile, damit sie sich vom Spieltext absetzt
+    -- an empty line before the first own line so it stands apart from the game text
     local first = true
     local function Add(text, r, g, b)
         if first then tooltip:AddLine(" "); first = false end
@@ -643,8 +643,8 @@ end
 local SPELL_TIP = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Spell
 local MACRO_TIP = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Macro
 if SPELL_TIP and TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
-    -- Liegt ein Makro auf dem Knopf, zählt der Rang aus dem Makrotext (das Spiel meldet dort je nach Makro
-    -- einen Zauber- oder einen Makro-Tooltip, ohne verlässlichen Rang)
+    -- If a macro is on the button, the rank from the macro text counts (depending on the macro the game reports
+    -- a spell or a macro tooltip there, without a reliable rank)
     local function Add(tooltip, data, kind)
         if tooltip ~= GameTooltip or type(data) ~= "table" or data.type ~= kind then return end
         local owner = Try(tooltip.GetOwner, tooltip)
@@ -660,17 +660,17 @@ if SPELL_TIP and TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCal
 end
 
 ---------------------------------------------------------------------------------------------------
--- Lehrer
+-- Trainer
 ---------------------------------------------------------------------------------------------------
 local OFFER_KINDS = { available = true, unavailable = true, used = true }
 
--- Die Lehrer-Abfragen des Spiels. Zauber auf „nicht lernen“ blendet SpellRankUp im Lehrerfenster aus
--- (siehe unten): dafür werden die Spiel-Funktionen ersetzt und zählen nur noch die sichtbaren Angebote.
--- SpellRankUp selbst fragt immer die ursprünglichen Funktionen, mit den echten Nummern.
+-- The game's trainer queries. SpellRankUp hides spells on "nicht lernen" in the trainer window
+-- (see below): for that the game functions are replaced and count only the visible offers.
+-- SpellRankUp itself always queries the original functions, with the real indices.
 local original = {}
 local function Game(name) return original[name] or _G[name] end
 
--- Zauber-ID eines Angebots (echte Nummer): über die Tooltip-Daten, sonst über einen versteckten Tooltip
+-- Spell ID of an offer (real index): via the tooltip data, otherwise via a hidden tooltip
 local tip
 local function OfferSpellID(index)
     local data = C_TooltipInfo and Try(original.TooltipInfo or C_TooltipInfo.GetTrainerService, index)
@@ -685,8 +685,8 @@ local function OfferSpellID(index)
     end
 end
 
--- Art und Stufe eines Angebots. GetTrainerServiceInfo liefert je nach Client (Name, Art, …, Stufe)
--- oder (Name, Rang, Art); die Art ist der Wert, der wie eine Art aussieht.
+-- Kind and level of an offer. GetTrainerServiceInfo returns, depending on the client, (name, kind, …, level)
+-- or (name, rank, kind); the kind is the value that looks like a kind.
 local function OfferInfo(index)
     local _, second, third, fourth = Try(Game("GetTrainerServiceInfo"), index)
     local kind = (OFFER_KINDS[second] and second) or (OFFER_KINDS[third] and third)
@@ -696,12 +696,12 @@ local function OfferInfo(index)
     return kind, type(level) == "number" and level or 0
 end
 
--- Zeigt das Lehrerfenster gerade alles (verfügbar und nicht verfügbar)?
+-- Is the trainer window currently showing everything (available and unavailable)?
 local function ShowsEverything()
     return (Try(GetTrainerServiceTypeFilter, "available") and Try(GetTrainerServiceTypeFilter, "unavailable")) and true or false
 end
 
--- Preise merken; zeigt ein Klassenlehrer alles, auch sein Angebot (alle Lehrer einer Klasse zusammen)
+-- Remember prices; if a class trainer shows everything, also its offers (all trainers of a class together)
 function SR.ReadTrainer()
     if Try(IsTradeskillTrainer) then return end
     local count = Try(Game("GetNumTrainerServices")) or 0
@@ -731,23 +731,23 @@ function SR.ReadTrainer()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Lehrerfenster: Zauber auf „nicht lernen“ ausblenden
+-- Trainer window: hide spells on "nicht lernen"
 ---------------------------------------------------------------------------------------------------
--- Das Lehrerfenster (und jedes Addon dafür) liest die Angebote über GetNumTrainerServices und die
--- Nummern 1…n. Diese Funktionen werden ersetzt: sie zählen nur die sichtbaren Angebote und rechnen jede
--- Nummer in die echte um. Überschriften ohne sichtbares Angebot darunter fallen mit weg.
+-- The trainer window (and every addon for it) reads the offers via GetNumTrainerServices and the
+-- indices 1…n. These functions are replaced: they count only the visible offers and map each
+-- index to the real one. Headers without a visible offer below them are dropped too.
 local BY_INDEX = {
     "GetTrainerServiceInfo", "GetTrainerServiceIcon", "GetTrainerServiceCost", "GetTrainerServiceLevelReq",
     "GetTrainerServiceDescription", "GetTrainerServiceSkillReq", "GetTrainerServiceNumAbilityReqs",
     "GetTrainerServiceAbilityReq", "GetTrainerServiceItemLink", "GetTrainerServiceSkillLine",
     "IsTrainerServiceLearnSpell", "SelectTrainerService", "ExpandTrainerSkillLine", "CollapseTrainerSkillLine",
 }
--- Aufrufe, nach denen die Liste des Lehrers anders aussieht
+-- Calls after which the trainer's list looks different
 local CHANGES_LIST = { "SetTrainerServiceTypeFilter", "ExpandTrainerSkillLine", "CollapseTrainerSkillLine" }
 
-local visible, spellIDs -- visible[sichtbare Nummer] = echte Nummer; spellIDs[echte Nummer] = Zauber-ID oder false
-local hiddenCount = 0    -- Angebote auf „nicht lernen“ beim offenen Lehrer
-local showHidden = false -- Lehrer-Tab „Ausgeblendet“: nur die Angebote auf „nicht lernen“ zeigen
+local visible, spellIDs -- visible[visible index] = real index; spellIDs[real index] = spell ID or false
+local hiddenCount = 0    -- offers on "nicht lernen" at the open trainer
+local showHidden = false -- trainer tab "Ausgeblendet": show only the offers on "nicht lernen"
 
 local function Forget(all)
     visible = nil
@@ -759,9 +759,9 @@ local function IsPetTrainer()
     return pet ~= nil and C_Trainer ~= nil and Try(C_Trainer.GetTrainerType) == pet
 end
 
--- Was ein Angebot (echte Nummer) lehrt: { key = Schlüssel für „nicht lernen“ und Gruppen, label, index = der
--- wievielte Rang oder nil }. Klassenzauber und Tierfähigkeiten kommen aus den Daten. Alles andere mit Rang-Zahl und alles beim
--- Tierausbilder wird am Namen erkannt (Schlüssel "name:Biss", also je Spielsprache). Berufe und der Rest: nil.
+-- What an offer (real index) teaches: { key = key for "nicht lernen" and groups, label, index = which
+-- rank number or nil }. Class spells and pet abilities come from the data. Everything else with a rank number and everything at the
+-- pet trainer is recognized by name (key "name:Biss", i.e. per game language). Professions and the rest: nil.
 local function Subject(real)
     if type(real) ~= "number" or real <= 0 then return nil end
     spellIDs = spellIDs or {}
@@ -771,7 +771,7 @@ local function Subject(real)
     if Try(IsTradeskillTrainer) then return nil end
     local skill, petRank = PetSkill(spellIDs[real] or nil)
     if petRank then return { key = skill.id, label = SR.SpellLabel(skill), index = petRank.rank } end
-    -- (Name, Art, Symbol, Stufe, Rang-Text) oder in älteren Clients (Name, Rang-Text, Art)
+    -- (name, kind, icon, level, rank text) or in older clients (name, rank text, kind)
     local name, second, _, _, fifth = Game("GetTrainerServiceInfo")(real)
     if type(name) ~= "string" or name == "" then return nil end
     local text = OFFER_KINDS[second] and fifth or second
@@ -783,8 +783,8 @@ end
 
 local function Visible()
     if visible then return visible end
-    -- Eine Überschrift kommt in die Liste, sobald ein gezeigtes Angebot unter ihr steht. Zugeklappte
-    -- (nichts darunter) bleiben in der normalen Ansicht stehen; solche mit nur nicht gezeigten fallen weg.
+    -- A header goes into the list as soon as a shown offer is below it. Collapsed ones
+    -- (nothing below) stay in the normal view; those with only hidden ones are dropped.
     local list, header, onlyOthers = {}, nil, false
     local function CloseHeader()
         if header and not onlyOthers and not showHidden then list[#list + 1] = header end
@@ -814,7 +814,7 @@ end
 
 local function ToReal(shown)
     if type(shown) ~= "number" or shown <= 0 or not original.GetNumTrainerServices then return shown end
-    return Visible()[shown] or (shown + 100000) -- unbekannte Nummer: ins Leere
+    return Visible()[shown] or (shown + 100000) -- unknown index: into the void
 end
 
 local function ToShown(real)
@@ -826,13 +826,13 @@ local function ToShown(real)
 end
 SR.TrainerVisible = Visible
 
--- Tierausbilder (NPC, nur Jäger): Fähigkeiten mit Stufe und Preis merken (accountweit) und was der Char dort
--- gelernt hat. Nicht im Fenster „Wildtierausbildung“ (Enum.TrainerType.Pet): dort sind die Kosten
--- Trainingspunkte, es zählt die Stufe des Tiers, und „gelernt“ meint das Tier.
--- Gelernt ist ein Rang, wenn der Ausbilder ihn so zeigt, wenn er nach dem Kauf nicht mehr angeboten wird oder
--- wenn er fehlt, aber ein höherer Rang derselben Fähigkeit noch angeboten wird. Fehlt er ohne das, sagt es
--- nichts: nicht jeder Ausbilder muss alles anbieten.
-local bought = {} -- [spellID] = true: gerade gekauft, noch nicht bestätigt
+-- Pet trainer (NPC, hunter only): remember abilities with level and price (account-wide) and what the char
+-- learned there. Not in the "Wildtierausbildung" window (Enum.TrainerType.Pet): there the costs are
+-- training points, the pet's level counts, and "learned" refers to the pet.
+-- A rank is learned if the trainer shows it as such, if it is no longer offered after buying, or
+-- if it is missing but a higher rank of the same ability is still offered. If it is missing otherwise, that
+-- means nothing: not every trainer has to offer everything.
+local bought = {} -- [spellID] = true: just bought, not yet confirmed
 
 local function ReadPetTrainer()
     if ClassFile() ~= "HUNTER" or Try(IsTradeskillTrainer) or IsPetTrainer() then return end
@@ -843,8 +843,8 @@ local function ReadPetTrainer()
         if kind and kind ~= "header" then
             local subject = Subject(index)
             local id = spellIDs[index]
-            if id and SR.RankByID(id) then return end -- Klassenlehrer
-            if not id or Try(Game("GetTrainerServiceInfo"), index) == "" then complete = false end -- lädt noch
+            if id and SR.RankByID(id) then return end -- class trainer
+            if not id or Try(Game("GetTrainerServiceInfo"), index) == "" then complete = false end -- still loading
             if id and subject and subject.index then
                 found[id] = { kind = kind, level = level, cost = Try(Game("GetTrainerServiceCost"), index), subject = subject }
                 if kind ~= "used" then highest[subject.key] = math.max(highest[subject.key] or 0, subject.index) end
@@ -857,7 +857,7 @@ local function ReadPetTrainer()
     end
     for id, f in pairs(found) do
         local old, s = db.petSkills[id], f.subject
-        -- gelernte zeigt das Spiel teils ohne Stufe: dann gilt die schon gemerkte
+        -- the game sometimes shows learned ones without a level: then the remembered one applies
         local level = f.level > 0 and f.level or old and old.level or 0
         if not old or old.name ~= s.label or old.rank ~= s.index or old.level ~= level then
             db.petSkills[id] = { name = s.label, rank = s.index, level = level }
@@ -882,7 +882,7 @@ local function ReadPetTrainer()
     if changed then SR.TrainingChanged() end
 end
 
--- Sperre: lernt keinen Zauber auf „nicht lernen“, auch wenn er (z. B. per Makro) direkt gekauft wird
+-- Lock: does not learn a spell on "nicht lernen", even if it is bought directly (e.g. via macro)
 local function Buy(shown, ...)
     local real = ToReal(shown)
     local subject = Subject(real)
@@ -925,24 +925,24 @@ local function InstallTrainerFilter()
         original.BuyTrainerService = BuyTrainerService
         BuyTrainerService = Buy
     end
-    -- Auch die Tooltip-Daten: andere Addons lesen darüber die Zauber-ID und dazu mit derselben Nummer den Preis.
-    -- Blizzards Tooltips nutzen eine eigene Kopie von C_TooltipInfo, dort wird also nichts doppelt umgerechnet.
+    -- The tooltip data too: other addons read the spell ID from it and the price with the same index.
+    -- Blizzard's tooltips use their own copy of C_TooltipInfo, so nothing is mapped twice there.
     if C_TooltipInfo and type(C_TooltipInfo.GetTrainerService) == "function" then
         local get = C_TooltipInfo.GetTrainerService
         original.TooltipInfo = get
         C_TooltipInfo.GetTrainerService = function(shown, ...) return get(ToReal(shown), ...) end
     end
-    -- Tooltip im Lehrerfenster: die Nummer kommt aus der Liste
+    -- Tooltip in the trainer window: the index comes from the list
     if GameTooltip and type(GameTooltip.SetTrainerService) == "function" then
         local set = GameTooltip.SetTrainerService
         GameTooltip.SetTrainerService = function(self, shown, ...) return set(self, ToReal(shown), ...) end
     end
 end
 
--- Lehrerfenster neu zeichnen, wenn sich „nicht lernen“ ändert, solange es offen ist. Blizzard merkt sich die
--- Auswahl als Anzeigenummer (selectedService), und „Ausbilden“ kauft, was dort steht. Die Nummern verschieben
--- sich beim Ausblenden, deshalb wird die Auswahl danach neu gesetzt: auf denselben Zauber oder, wenn er weg
--- ist, auf den, der an seine Stelle gerückt ist.
+-- Redraw the trainer window when "nicht lernen" changes while it is open. Blizzard remembers the
+-- selection as a display index (selectedService), and "Ausbilden" buys whatever is there. The indices shift
+-- when hiding, so the selection is set again afterwards: to the same spell or, if it is gone,
+-- to the one that moved into its place.
 local function RedrawTrainer()
     local window = _G.ClassTrainerFrame
     if not (window and window:IsShown() and original.GetNumTrainerServices) then return end
@@ -961,8 +961,8 @@ end
 
 table.insert(SR.trainingListeners, function() Forget(false); RedrawTrainer() end)
 
--- Zeilen im Lehrerfenster: Rechtsklick schaltet „nicht lernen“ um (Blizzard nutzt dort nur den Linksklick),
--- dazu der Hinweis im Tooltip. Die Nummer des Angebots steht als ID am Knopf; Zeilen werden wiederverwendet.
+-- Rows in the trainer window: right-click toggles "nicht lernen" (Blizzard only uses left-click there),
+-- plus the hint in the tooltip. The offer's index is the button's ID; rows are reused.
 local hookedRows, rowsHooked = {}, false
 local function RowSubject(button) return Subject(ToReal(button:GetID())) end
 
@@ -972,17 +972,17 @@ local function RowKey(button)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Lehrerfenster: je Zauber nur der niedrigste nicht gelernte Rang, die höheren darunter aufklappbar
+-- Trainer window: per spell only the lowest unlearned rank, the higher ones expandable below it
 ---------------------------------------------------------------------------------------------------
--- Nur die Anzeige ändert sich: Blizzards Liste ist ein Baum, und nach jedem ClassTrainerFrame_Update wird er so
--- nachgebaut, dass die höheren Ränge unter dem niedrigsten hängen. Die Nummern der Angebote bleiben, andere
--- Addons („Alle lernen“, Preise) sehen also weiter alle Ränge.
-local expanded = {}              -- [Schlüssel, siehe Subject] = true: aufgeklappt (bis zum Neuladen)
-local groups, parentOf = {}, {}  -- groups[Nummer des niedrigsten] = { key, node, count }; parentOf[höherer] = niedrigster
+-- Only the display changes: Blizzard's list is a tree, and after every ClassTrainerFrame_Update it is
+-- rebuilt so that the higher ranks hang below the lowest. Offer indices stay, so other
+-- addons ("Alle lernen", prices) still see all ranks.
+local expanded = {}              -- [key, see Subject] = true: expanded (until reload)
+local groups, parentOf = {}, {}  -- groups[index of the lowest] = { key, node, count }; parentOf[higher] = lowest
 local TOGGLE_ART = "Interface\\AddOns\\SpellRankUp\\Media\\Toggle"
-local toggles = {}               -- [Zeile] = Knopf zum Auf- und Zuklappen
+local toggles = {}               -- [row] = expand/collapse button
 
--- Was ein gezeigtes, noch nicht gelerntes Angebot mit Rang lehrt; sonst nil (nicht gruppieren)
+-- What a shown, not yet learned offer with rank teaches; otherwise nil (do not group)
 local function OpenRank(shown)
     local real = ToReal(shown)
     if OfferInfo(real) == "used" then return nil end
@@ -998,7 +998,7 @@ local function UpdateToggle(row)
         return
     end
     if not b then
-        -- oben links auf dem Zaubersymbol, die Anzahl daneben: der Platz rechts unten gehört „Benötigt: …“
+        -- top left on the spell icon, the count next to it: the bottom right belongs to "Benötigt: …"
         local icon = rawget(row, "icon")
         b = CreateFrame("Button", nil, row)
         b:SetSize(18, 18)
@@ -1026,15 +1026,15 @@ local function UpdateToggle(row)
         toggles[row] = b
     end
     local closed = group.node:IsCollapsed()
-    local left = closed and 0 or 0.5 -- links Plus, rechts Minus
+    local left = closed and 0 or 0.5 -- left plus, right minus
     b.arrow:SetTexCoord(left, left + 0.5, 0, 1)
     b.shine:SetTexCoord(left, left + 0.5, 0, 1)
     b.text:SetText(group.count)
     b:Show()
 end
 
--- Ein zugeklappter Rang darf nie ausgewählt sein, sonst kauft „Ausbilden“ etwas Unsichtbares: dann gilt der
--- niedrigste Rang desselben Zaubers.
+-- A collapsed rank must never be selected, otherwise "Ausbilden" buys something invisible: then the
+-- lowest rank of the same spell applies.
 local function FixSelection()
     local window = _G.ClassTrainerFrame
     local toSkill, toDisplay = window and window.displayIndexToSkillIndex, window and window.skillIndexToDisplayIndex
@@ -1055,7 +1055,7 @@ function SR.ToggleTrainerRanks(row)
     FixSelection()
 end
 
--- Je Elternknoten (Liste oder Kategorie): welcher Rang eines Zaubers der niedrigste ist
+-- Per parent node (list or category): which rank of a spell is the lowest
 local function Lowest(nodes)
     local lowest, ranks, several = {}, {}, false
     for _, node in ipairs(nodes) do
@@ -1112,7 +1112,7 @@ local function GroupRanks(retainScroll)
         if several then break end
         if node:GetData().categoryInfo then _, _, several = Lowest(node:GetNodes()) end
     end
-    if not several then return end -- nichts zu gruppieren (z. B. Berufslehrer): Blizzards Liste bleibt
+    if not several then return end -- nothing to group (e.g. profession trainer): Blizzard's list stays
     local new = CreateTreeDataProvider()
     Rebuild(root, new:GetRootNode())
     for _, group in pairs(groups) do group.node:SetCollapsed(not expanded[group.key], false, true) end
@@ -1142,9 +1142,9 @@ local function HookRows()
     hooksecurefunc("ClassTrainer_SetSelection", FixSelection)
 end
 
--- Zwei Tabs unter dem Lehrerfenster: „Angebot“ (normale Liste) und „Ausgeblendet (N)“ (nur die Zauber auf
--- „nicht lernen“; dort Rechtsklick, um einen wieder zu lernen). Ohne ausgeblendete Zauber ist der
--- zweite Tab aus.
+-- Two tabs below the trainer window: "Angebot" (normal list) and "Ausgeblendet (N)" (only the spells on
+-- "nicht lernen"; right-click there to learn one again). Without hidden spells the
+-- second tab is off.
 local viewTabs
 
 local function NewTab(window, name)
@@ -1161,9 +1161,9 @@ local function UpdateViewTabs()
     if not viewTabs then return end
     local window = _G.ClassTrainerFrame
     if not (window and window:IsShown() and original.GetNumTrainerServices) then return end
-    Visible() -- zählt die ausgeblendeten
+    Visible() -- counts the hidden ones
     if showHidden and hiddenCount == 0 then
-        -- nichts mehr ausgeblendet: zurück zur normalen Liste
+        -- nothing hidden anymore: back to the normal list
         showHidden = false
         Forget(false)
         RedrawTrainer()
@@ -1205,7 +1205,7 @@ local function CreateViewTabs(window)
     normal.panelTab, hidden.panelTab = panelTab, panelTab
     normal:SetText(L["Angebot"])
     hidden:SetText(L["Ausgeblendet (%d)"]:format(0))
-    -- unter dem Fenster: Blizzards neues Fenster endet am Rand, das alte hat unten einen breiten Schatten
+    -- below the window: Blizzard's new window ends at the edge, the old one has a wide shadow at the bottom
     local modern = rawget(window, "NineSlice") ~= nil
     normal:SetPoint("TOPLEFT", window, "BOTTOMLEFT", modern and 12 or 15, modern and 2 or 78)
     hidden:SetPoint("LEFT", normal, "RIGHT", modern and 3 or -15, 0)
@@ -1226,11 +1226,11 @@ end
 table.insert(SR.trainingListeners, UpdateViewTabs)
 
 ---------------------------------------------------------------------------------------------------
--- Dämonen des Hexenmeisters
+-- Warlock demons
 ---------------------------------------------------------------------------------------------------
--- Der Dämonenausbilder ist ein Händler: er verkauft Grimoires, und ein Dämon lernt den Zauber erst, wenn das
--- Grimoire benutzt wird. Was ein Dämon kann, ist nur zu sehen, solange er beschworen ist, und wird deshalb je
--- Char gemerkt. Niedrigere Ränge gelten dann auch als gelernt.
+-- The demon trainer is a vendor: he sells grimoires, and a demon only learns the spell when the
+-- grimoire is used. What a demon can do is only visible while it is summoned, and is therefore remembered
+-- per char. Lower ranks then count as learned too.
 local function MarkDemon(rank)
     local known = SavedChar().petKnown
     if known[rank.spellID] then return false end
@@ -1264,7 +1264,7 @@ local function QueueDemon()
     C_Timer.After(0.5, function() demonQueued = nil; ReadDemon() end)
 end
 
--- Händler: Preise der Grimoires merken; „Bereits bekannt“ im Tooltip heißt, der beschworene Dämon kann es
+-- Vendor: remember grimoire prices; "Bereits bekannt" in the tooltip means the summoned demon knows it
 local function ReadMerchant()
     if ClassFile() ~= "WARLOCK" then return end
     PetSpells()
@@ -1322,14 +1322,14 @@ function SR.PrintTraining()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Stufenaufstieg: im Chat melden, was es beim Lehrer neu gibt
+-- Level-up: report in chat what is new at the trainer
 ---------------------------------------------------------------------------------------------------
-local levelBefore -- Stufe vor dem ersten noch nicht gemeldeten Aufstieg
+local levelBefore -- level before the first not yet reported level-up
 
 local function ReportLevelUp()
     local from = levelBefore
     levelBefore = nil
-    if not from then return end -- mit einem früheren Aufstieg schon gemeldet
+    if not from then return end -- already reported with an earlier level-up
     SR.TrainingChanged()
     local plan, new = SR.TrainingPlan(), {}
     for _, offer in ipairs(plan and plan.ready or {}) do
@@ -1340,7 +1340,7 @@ local function ReportLevelUp()
     SR.Print(L["Stufe %d: beim Lehrer neu (%d)%s: %s"]:format(plan.level, #new, price ~= "" and (" – " .. price) or "", Names(new)))
 end
 
--- Etwas warten: automatisch vergebene Ränge kommen erst kurz nach dem Aufstieg ins Zauberbuch.
+-- Wait a bit: automatically granted ranks only enter the spellbook shortly after leveling up.
 local function QueueLevelUp(level)
     if not level then return end
     levelBefore = levelBefore or level - 1
@@ -1348,7 +1348,7 @@ local function QueueLevelUp(level)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Ereignisse
+-- Events
 ---------------------------------------------------------------------------------------------------
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "SPELLS_CHANGED",
@@ -1380,16 +1380,16 @@ events:SetScript("OnEvent", function(_, event, arg1)
         pending = true
         C_Timer.After(0.5, function() pending = nil; SR.TrainingChanged() end)
     elseif event == "ADDON_LOADED" then
-        if arg1 == "Blizzard_TrainerUI" then HookRows() end -- lädt erst beim ersten Lehrer
+        if arg1 == "Blizzard_TrainerUI" then HookRows() end -- loads only at the first trainer
     elseif event == "TRAINER_SERVICE_INFO_NAME_UPDATE" then
-        Forget(true) -- Namen nachgeladen; Blizzard zeichnet danach neu
+        Forget(true) -- names loaded; Blizzard redraws afterwards
         C_Timer.After(0, ReadPetTrainer)
     elseif event == "TRAINER_CLOSED" then
-        -- schon jetzt vergessen: beim nächsten Lehrer zeichnet Blizzard womöglich vor unserem TRAINER_SHOW
+        -- forget right away: at the next trainer Blizzard may draw before our TRAINER_SHOW
         showHidden = false
         Forget(true)
         wipe(bought)
-    else -- Lehrer
+    else -- Trainer
         HookRows()
         InstallTrainerFilter()
         if event == "TRAINER_SHOW" then showHidden = false end

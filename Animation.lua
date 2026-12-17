@@ -1,10 +1,10 @@
--- SpellRankUp: Flug-Animation wie beim Lernen neuer Zauber in Retail. Das Zaubersymbol erscheint am Lehrer
--- (sonst in der Bildschirmmitte), fliegt zum Knopf auf der Aktionsleiste und lässt ihn kurz aufleuchten.
--- Rein optisch: läuft über eigene, nicht geschützte Frames und funktioniert deshalb auch im Kampf.
+-- SpellRankUp: fly-in animation like learning new spells in Retail. The spell icon appears at the trainer
+-- (otherwise in the screen center), flies to the action bar button and makes it flash briefly.
+-- Purely visual: runs on our own, unprotected frames and therefore also works in combat.
 local _, SR = ...
 
-local POP, HOLD, FLY, FLASH = 0.15, 0.35, 0.55, 0.6 -- Sekunden: Auftauchen, Stehen, Flug, Aufleuchten
-local STAGGER = 0.12                                -- Abstand zwischen mehreren Flügen
+local POP, HOLD, FLY, FLASH = 0.15, 0.35, 0.55, 0.6 -- seconds: appear, hold, flight, flash
+local STAGGER = 0.12                                -- gap between multiple flights
 local START_SIZE, END_SIZE = 52, 36
 
 local function SpellTexture(id)
@@ -15,7 +15,7 @@ local function SpellTexture(id)
     if GetSpellTexture then return GetSpellTexture(id) end
 end
 
--- Mittelpunkt eines Frames in UIParent-Koordinaten
+-- center of a frame in UIParent coordinates
 local function CenterOf(frame)
     local x, y = frame:GetCenter()
     if not x then return nil end
@@ -24,8 +24,8 @@ local function CenterOf(frame)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Knopf zu einem Aktionsplatz finden: erst die Standardleisten, sonst alle Frames (Leisten-Addons speichern
--- den Platz in .action, ._state_action oder im Attribut "action")
+-- Find the button for an action slot: first the default bars, otherwise all frames (bar addons store
+-- the slot in .action, ._state_action or in the "action" attribute)
 ---------------------------------------------------------------------------------------------------
 local BAR_BUTTONS = { "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarRightButton",
     "MultiBarLeftButton", "MultiBar5Button", "MultiBar6Button", "MultiBar7Button" }
@@ -46,7 +46,7 @@ end
 local function Usable(b) return b.IsVisible and b:IsVisible() and b.GetCenter and b:GetCenter() end
 SR.SlotOf = SlotOf
 
--- Alle Aktionsknöpfe (Standardleisten und Leisten-Addons), auch unsichtbare
+-- All action buttons (default bars and bar addons), including invisible ones
 function SR.ActionButtons()
     local list, seen = {}, {}
     local function Add(b)
@@ -83,7 +83,7 @@ function SR.ButtonFor(slot)
     end
 end
 
--- Startpunkt: Symbol der gewählten Fähigkeit im Lehrerfenster, sonst das Lehrerfenster, sonst Bildschirmmitte
+-- Start point: icon of the selected ability in the trainer window, else the trainer window, else screen center
 local function StartPoint()
     for _, name in ipairs({ "ClassTrainerSkillIcon", "ClassTrainerFrame" }) do
         local f = _G[name]
@@ -97,7 +97,7 @@ local function StartPoint()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Flieger und Aufleuchten (wiederverwendbar)
+-- Flyer and flash (reusable)
 ---------------------------------------------------------------------------------------------------
 local flyers, flashes = {}, {}
 
@@ -163,14 +163,14 @@ local function Fly(spellID, button, delay)
         self.t = self.t + elapsed
         local t = self.t
         if t < 0 then return end
-        if t < POP then -- auftauchen und aufploppen
+        if t < POP then -- appear and pop up
             local p = t / POP
             self:SetAlpha(p)
             Place(x0, y0, START_SIZE * (0.4 + 0.75 * p))
-        elseif t < POP + HOLD then -- kurz stehen
+        elseif t < POP + HOLD then -- hold briefly
             self:SetAlpha(1)
             Place(x0, y0, START_SIZE * (1.15 - 0.15 * math.min(1, (t - POP) / 0.1)))
-        elseif t < POP + HOLD + FLY then -- zum Knopf fliegen, dabei auf Knopfgröße schrumpfen
+        elseif t < POP + HOLD + FLY then -- fly to the button, shrinking to button size
             local p = Ease((t - POP - HOLD) / FLY)
             Place(x0 + (x1 - x0) * p, y0 + (y1 - y0) * p, START_SIZE + (endSize - START_SIZE) * p)
         else
@@ -184,11 +184,11 @@ local function Fly(spellID, button, delay)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Rang per Umschalt + Mausrad: Pfeil und neuer Rang über dem Knopf
+-- Rank via Shift + mouse wheel: arrow and new rank above the button
 ---------------------------------------------------------------------------------------------------
--- Hoch: grüner Level-Up-Pfeil, steigt auf. Runter: orangeroter Pfeil nach unten, sinkt ab. Beide ploppen auf,
--- stehen kurz und verblassen; der Knopf leuchtet auf. Am Ende der Ränge (limit): grau, ruckelt kurz wie ein
--- Anschlag, ohne Aufleuchten.
+-- Up: green level-up arrow, rises. Down: orange-red arrow pointing down, sinks. Both pop up,
+-- hold briefly and fade; the button flashes. At the end of the ranks (limit): gray, jolts briefly like hitting
+-- a stop, without flash.
 local POP_TIME, POP_IN, POP_MOVE = 0.9, 0.12, 22
 local ARROW = "Interface\\AddOns\\SpellRankUp\\Media\\LevelUp"
 local pops = {}
@@ -208,7 +208,7 @@ local function GetPop(button)
     return p
 end
 
--- up: Richtung; text: neuer Rang (oder „Höchster Rang“ am Ende); limit: kein weiterer Rang
+-- up: direction; text: new rank (or "Höchster Rang" at the end); limit: no further rank
 function SR.RankPop(button, up, text, limit)
     if SR.db and SR.db.animation == false then return end
     local x, y = CenterOf(button)
@@ -217,7 +217,7 @@ function SR.RankPop(button, up, text, limit)
     p.dir, p.limit = up and 1 or -1, limit and true or false
     p.text:SetText(text or "")
     p.arrow:SetShown(not limit)
-    if up then p.arrow:SetTexCoord(0, 1, 0, 1) else p.arrow:SetTexCoord(0, 1, 1, 0) end -- nach unten: gespiegelt
+    if up then p.arrow:SetTexCoord(0, 1, 0, 1) else p.arrow:SetTexCoord(0, 1, 1, 0) end -- downwards: mirrored
     local r, g, b = 0.35, 1, 0.35
     if limit then r, g, b = 0.75, 0.75, 0.75 elseif not up then r, g, b = 1, 0.45, 0.2 end
     p.arrow:SetVertexColor(r, g, b)
@@ -227,13 +227,13 @@ function SR.RankPop(button, up, text, limit)
     if limit then
         p.text:SetPoint("CENTER")
     else
-        p.text:SetPoint("CENTER", 12, 0) -- Pfeil links daneben, beide zusammen etwa mittig
+        p.text:SetPoint("CENTER", 12, 0) -- arrow to the left of it, both together roughly centered
         p.arrow:SetPoint("RIGHT", p.text, "LEFT", -2, 0)
     end
     local half = (button:GetHeight() or END_SIZE) * button:GetEffectiveScale() / UIParent:GetEffectiveScale() / 2
-    -- Beide Richtungen über dem Knopf auf derselben Strecke: hoch steigt vom Knopf auf, runter startet dort,
-    -- wo hoch endet, und sinkt zum Knopf zurück; der Anschlag steht direkt über dem Knopf. Passt das oben
-    -- nicht auf den Bildschirm (oberste Leiste), dasselbe gespiegelt unter dem Knopf.
+    -- Both directions above the button on the same track: up rises from the button, down starts where
+    -- up ends and sinks back to the button; the stop sits directly above the button. If that does not fit
+    -- on screen above (top bar), the same mirrored below the button.
     local baseY
     local above, screen = y + half + 6, UIParent:GetHeight() or 768
     if above + POP_MOVE + 18 <= screen then
@@ -250,15 +250,15 @@ function SR.RankPop(button, up, text, limit)
         local t = self.t
         if t >= POP_TIME then self:Hide(); self:SetScript("OnUpdate", nil) return end
         local dx, dy, scale, alpha = 0, 0, 1, 1
-        if t < POP_IN then -- aufploppen
+        if t < POP_IN then -- pop up
             local q = t / POP_IN
             scale, alpha = 0.6 + 0.55 * q, q
         elseif t < POP_IN + 0.1 then
             scale = 1.15 - 1.5 * (t - POP_IN)
         end
-        local rest = math.max(0, (t - 0.35) / (POP_TIME - 0.35)) -- danach wandern und verblassen
+        local rest = math.max(0, (t - 0.35) / (POP_TIME - 0.35)) -- then drift and fade
         if self.limit then
-            dx = math.sin(t * 45) * 4 * (1 - t / POP_TIME) -- Anschlag: hin und her
+            dx = math.sin(t * 45) * 4 * (1 - t / POP_TIME) -- stop: back and forth
         else
             dy = self.dir * POP_MOVE * rest
         end
@@ -271,7 +271,7 @@ function SR.RankPop(button, up, text, limit)
     if not limit then Flash(button) end
 end
 
--- placed = { [Platz] = Zauber-ID }; je sichtbarem Knopf ein Flug, leicht versetzt
+-- placed = { [slot] = spell ID }; one flight per visible button, slightly staggered
 function SR.Animate(placed)
     local slots = {}
     for slot in pairs(placed) do slots[#slots + 1] = slot end

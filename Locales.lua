@@ -1,4 +1,4 @@
--- SpellRankUp: Sprachen. Schlüssel ist der deutsche Text; fehlt eine Übersetzung, gilt Englisch, sonst der Schlüssel.
+-- SpellRankUp: languages. The key is the German text; if a translation is missing, English applies, else the key.
 local _, SR = ...
 
 local locale = GetLocale and GetLocale() or "enUS"

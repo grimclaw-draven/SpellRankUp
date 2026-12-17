@@ -1,19 +1,19 @@
--- SpellRankUp: Rangdaten aller Klassen für WoW Forever (welcher Rang ab welcher Stufe, und woher).
--- Nicht von Hand ändern: neu bauen mit dev/scripts/make_rank_data.py.
+-- SpellRankUp: rank data of all classes for WoW Forever (which rank from which level, and from where).
+-- Do not edit by hand: rebuild with dev/scripts/make_rank_data.py.
 --
--- SR.RANK_DATA[Klassenkürzel aus UnitClass]() -> Zauber der Klasse, alphabetisch nach Name:
---   key           Schlüssel, eindeutig in der Klasse ("rend"; gespeichert als "warrior-rend")
---   name, icon    englischer Name und Symbol (im Spiel gelten Name und Symbol des Spiels)
---   classTrainer  true = steht in einem Talentbaum, der Klassenlehrer bringt ihn bei
---   talent        "firstRank" = Rang 1 vom Talent, weitere beim Lehrer; "only" = nur vom Talent
---   races         nur diese Völker (ChrRaces-IDs)
---   variant       Name der Variante ("Turtle")
---   replacedBy    Zauber, die im Zauberbuch an seine Stelle treten (Terrorbärgestalt für Bärengestalt)
---   ranks         je Rang: rank (fehlt bei Zaubern ohne Rang-Text), level, spellID,
---                 source ("trainer", "talent", "levelUp" = automatisch beim Stufenaufstieg, "quest", "book",
---                 "other" = nicht beim Klassenlehrer),
---                 cost (Lehrerpreis in Kupfer ohne Ruf-Rabatt, wo bekannt; gilt, bis ein Lehrer den echten nennt),
---                 name (nur wenn der Rang einen eigenen Namen hat)
+-- SR.RANK_DATA[class token from UnitClass]() -> spells of the class, alphabetical by name:
+--   key           key, unique within the class ("rend"; stored as "warrior-rend")
+--   name, icon    English name and icon (in game the game's name and icon apply)
+--   classTrainer  true = part of a talent tree, the class trainer teaches it
+--   talent        "firstRank" = rank 1 from the talent, further ranks at the trainer; "only" = talent only
+--   races         only these races (ChrRaces IDs)
+--   variant       name of the variant ("Turtle")
+--   replacedBy    spells that take its place in the spellbook (Dire Bear Form for Bear Form)
+--   ranks         per rank: rank (missing for spells without rank text), level, spellID,
+--                 source ("trainer", "talent", "levelUp" = automatic on level-up, "quest", "book",
+--                 "other" = not at the class trainer),
+--                 cost (trainer price in copper without reputation discount, where known; valid until a trainer shows the real one),
+--                 name (only if the rank has its own name)
 local _, SR = ...
 
 SR.RANK_DATA = {}

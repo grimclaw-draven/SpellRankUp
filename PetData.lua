@@ -1,10 +1,10 @@
--- SpellRankUp: Fähigkeiten der Begleiter (Dämonen des Hexenmeisters, Tiere des Jägers).
--- Nicht von Hand ändern: neu bauen mit dev/scripts/make_pet_data.py.
+-- SpellRankUp: pet abilities (warlock demons, hunter pets).
+-- Do not edit by hand: rebuild with dev/scripts/make_pet_data.py.
 --
--- SR.DEMON_DATA() / SR.PET_DATA() -> Fähigkeiten, alphabetisch: key, name (englisch; im Spiel gilt der Name des
---   Spiels), ranks = { { rank (fehlt bei Fähigkeiten ohne Rang), level (Stufe des Spielers), spellID,
---   itemID (Grimoire, nur Dämonen), teachID (was der Jäger dabei lernt, nur Tiere),
---   cost (Preis in Kupfer, wo bekannt; gilt, bis der Händler oder Ausbilder den echten nennt) } }
+-- SR.DEMON_DATA() / SR.PET_DATA() -> abilities, alphabetical: key, name (English; in game the game's name
+--   applies), ranks = { { rank (missing for abilities without rank), level (player level), spellID,
+--   itemID (grimoire, demons only), teachID (what the hunter learns with it, pets only),
+--   cost (price in copper where known; valid until the vendor or trainer shows the real one) } }
 --
 -- The item, spell, rank and level mappings below are taken from AllTheThings and used under its license:
 --

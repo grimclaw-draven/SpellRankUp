@@ -1,9 +1,9 @@
-"""Baut das Release-ZIP für CurseForge lokal (der GitHub-Workflow nutzt stattdessen den BigWigs-Packager).
+"""Builds the release ZIP for CurseForge locally (the GitHub workflow uses the BigWigs packager instead).
 
-Aufruf: python -I tools/build_release.py "<Addon-Ordner>"
-Ergebnis: <Addon-Ordner>/dev/dist/SpellRankUp-<Version>.zip mit dem Ordner SpellRankUp/.
-Nimmt nur, was die .toc lädt, plus LICENSE.md, README.md und CHANGELOG.md.
-Bricht ab, wenn Wörter aus dev/private.txt (eigene Namen, Pfade) in den Dateien stehen.
+Usage: python -I tools/build_release.py "<addon folder>"
+Result: <addon folder>/dev/dist/SpellRankUp-<version>.zip containing the folder SpellRankUp/.
+Includes only what the .toc loads, plus LICENSE.md, README.md and CHANGELOG.md.
+Aborts if words from dev/private.txt (personal names, paths) appear in the files.
 """
 import os, re, sys, zipfile
 
@@ -11,7 +11,7 @@ A = sys.argv[1]
 NAME = 'SpellRankUp'
 toc = open(os.path.join(A, NAME + '.toc'), encoding='utf8').read()
 version = re.search(r'^## Version:\s*(\S+)', toc, re.M).group(1)
-if version.startswith('@'):  # Platzhalter für den Packager: lokal die Version aus dem letzten Git-Tag nehmen
+if version.startswith('@'):  # placeholder for the packager: locally use the version from the latest Git tag
     import subprocess
     try:
         version = subprocess.run(['git', '-C', A, 'describe', '--tags', '--always'], capture_output=True, text=True, check=True).stdout.strip()
@@ -22,7 +22,7 @@ files = [l.strip() for l in toc.splitlines() if l.strip() and not l.startswith('
 EXTRA = ['LICENSE.md', 'README.md', 'CHANGELOG.md'] + sorted(
     'Media/' + f for f in (os.listdir(os.path.join(A, 'Media')) if os.path.isdir(os.path.join(A, 'Media')) else []))
 
-# Schutz: keine eigenen Daten oder Entwicklungsdateien im Paket
+# Safeguard: no personal data or development files in the package
 words = ['AppData', 'scratchpad', 'WTF/Account', 'WTF\\\\Account']
 private_list = os.path.join(A, 'dev', 'private.txt')
 if os.path.isfile(private_list):
@@ -31,10 +31,10 @@ private = re.compile('|'.join(re.escape(w) for w in words), re.I)
 problems = []
 for f in files + EXTRA:
     path = os.path.join(A, f)
-    if not os.path.isfile(path): problems.append('fehlt: ' + f)
-    elif not f.startswith('Media/') and private.search(open(path, encoding='utf8').read()): problems.append('private Daten in ' + f)
+    if not os.path.isfile(path): problems.append('missing: ' + f)
+    elif not f.startswith('Media/') and private.search(open(path, encoding='utf8').read()): problems.append('private data in ' + f)
 if problems:
-    sys.exit('Abbruch:\n  ' + '\n  '.join(problems))
+    sys.exit('Aborted:\n  ' + '\n  '.join(problems))
 
 out_dir = os.path.join(A, 'dev', 'dist')
 os.makedirs(out_dir, exist_ok=True)

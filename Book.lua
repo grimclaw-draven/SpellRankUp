@@ -1,13 +1,13 @@
--- SpellRankUp: Anzeige im Zauberbuch.
---   * Glow mit Level-Up-Pfeil auf jedem bekannten Zauber, dessen nächster Rang beim Lehrer bereitliegt
---     (nicht bei „nicht lernen“).
---   * Tab hinter den Reitern des Buchs; öffnet eine eigene Buchseite: je Stufe ein Abschnitt an einer
---     Zeitleiste (gelernt, jetzt lernbar, später) mit Preisen, darunter „nicht lernen“. Die Zeitleiste ist
---     bis zur erreichten Stufe grün und in der laufenden so weit gelb, wie Stufe und XP reichen.
---   * Zähler der jetzt lernbaren Ränge am Tab, Blizzards Hinweis-Symbol am Zauberbuch-Knopf im Menü.
--- Forevers Zauberbuch (PlayerSpellsFrame.SpellBookFrame, Blizzard_PlayerSpells, lädt bei Bedarf). Keine
--- Blizzard-Funktion wird aufgerufen, die das Buch verändert, und kein Feld gesetzt (sonst wäre das Zaubern
--- aus dem Buch gefährdet): nur eigene Frames, Post-Hooks, Durchsichtigkeit und die Breite des Suchfelds.
+-- SpellRankUp: display in the spellbook.
+--   * Glow with level-up arrow on every known spell whose next rank is available at the trainer
+--     (not for "nicht lernen").
+--   * Tab after the book's tabs; opens our own book page: one section per level on a
+--     timeline (learned, learnable now, later) with prices, below that "nicht lernen". The timeline is
+--     green up to the reached level and yellow in the current one as far as level and XP go.
+--   * Counter of ranks learnable now on the tab, Blizzard's notification icon on the spellbook micro button.
+-- Forever's spellbook (PlayerSpellsFrame.SpellBookFrame, Blizzard_PlayerSpells, load on demand). No
+-- Blizzard function that changes the book is called and no field is set (otherwise casting from the book
+-- would be at risk): only our own frames, post-hooks, transparency and the width of the search box.
 local _, SR = ...
 local L = SR.L
 local Try = function(...) return SR.Try(...) end
@@ -19,7 +19,7 @@ local function HasAtlas(name)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Glow mit Level-Up-Pfeil
+-- Glow with level-up arrow
 ---------------------------------------------------------------------------------------------------
 local markers, used = {}, 0
 
@@ -39,7 +39,7 @@ local function MakeMarker()
     m:SetScript("OnUpdate", function(self, elapsed)
         self.t = (self.t + elapsed) % 1.6
         local p = self.t / 1.6
-        local a = 0.55 + 0.45 * math.abs(1 - 2 * p) -- pulsieren
+        local a = 0.55 + 0.45 * math.abs(1 - 2 * p) -- pulse
         self.glow:SetAlpha(a)
     end)
     return m
@@ -50,7 +50,7 @@ local function HideMarkers()
     used = 0
 end
 
--- icon: der Frame des Zaubersymbols (Knopf)
+-- icon: the frame of the spell icon (button)
 local function Mark(icon, item)
     used = used + 1
     local m = markers[used]
@@ -66,10 +66,10 @@ local function Mark(icon, item)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Zähler am Tab: roter Kreis mit der Zahl der jetzt lernbaren Ränge
+-- Counter on the tab: red circle with the number of ranks learnable now
 ---------------------------------------------------------------------------------------------------
--- Die Ziffern sind eine eigene Grafik (Media/Digits, 16 Felder), damit sie unabhängig von der Schrift genau in
--- der Mitte sitzen. Ohne Einrasten auf ganze Pixel, sonst wären Kreis und Ziffer verschieden gerundet.
+-- The digits are a separate texture (Media/Digits, 16 cells) so they sit exactly in the center regardless
+-- of the font. No pixel snapping, otherwise circle and digit would be rounded differently.
 local BADGE, DIGIT_W, DIGIT_H, DIGIT_STEP = 18, 7, 14, 6.5
 
 local function Unsnap(texture)
@@ -114,10 +114,10 @@ local function SetBadge(b, count)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Zauberbuch-Knopf im Menü: Blizzards Hinweis-Symbol (wie am Shop), solange etwas lernbar ist
+-- Spellbook micro button: Blizzard's notification icon (like on the shop) while something is learnable
 ---------------------------------------------------------------------------------------------------
--- Grafik, Größe und Lage wie MainMenuBarMicroButtonNotificationTemplate, aber ein eigener Frame: Blizzards
--- eigener Hinweis am Knopf (NotificationOverlay) bleibt unberührt.
+-- Texture, size and position like MainMenuBarMicroButtonNotificationTemplate, but our own frame: Blizzard's
+-- own notification on the button (NotificationOverlay) stays untouched.
 local microNotice
 local function UpdateMicroNotice()
     local button = _G.SpellbookMicroButton
@@ -138,10 +138,10 @@ end
 table.insert(SR.trainingListeners, UpdateMicroNotice)
 
 ---------------------------------------------------------------------------------------------------
--- Zauberknöpfe im Buch finden
+-- Find spell buttons in the book
 ---------------------------------------------------------------------------------------------------
--- Sichtbare Zauberknöpfe: { { Knopf, spellID } }. Gesucht wird unter dem Buch nach Frames, die Blizzard mit
--- ihrem Zauber beschriftet (spellBookItemInfo); der Knopf mit dem Symbol ist deren .Button.
+-- Visible spell buttons: { { button, spellID } }. Searches below the book for frames that Blizzard labels with
+-- their spell (spellBookItemInfo); the button with the icon is their .Button.
 local MAX_DEPTH = 6
 local function FindSpells(frame, out, depth)
     if depth > MAX_DEPTH or not frame:IsShown() then return end
@@ -156,7 +156,7 @@ end
 
 local function InSearch(book) return Try(book.IsInSearchResultsMode, book) and true or false end
 
--- Forevers Zauberbuch, wenn es offen ist
+-- Forever's spellbook, if it is open
 local function OpenBook()
     local psf = _G.PlayerSpellsFrame
     local book = psf and psf.SpellBookFrame
@@ -164,19 +164,19 @@ local function OpenBook()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Inhalt der Seite
+-- Page content
 ---------------------------------------------------------------------------------------------------
--- Liegt das jetzt Lernbare auf mehreren Stufen? Nur dann steht oben auch die Gesamtsumme.
+-- Is what is learnable now spread over several levels? Only then the total is shown at the top too.
 local function SeveralLevels(offers)
     return #offers > 1 and offers[1].level ~= offers[#offers].level
 end
 
--- Zeilen der Seite: oben eine Zeile, die die gelernten Ränge ein- und ausblendet, dann je Stufe ein Abschnitt:
---   { learned = Anzahl, shown = gelernte Ränge eingeblendet, from = Stufe, ab der die Zeitleiste hier zählt }
---   { level, status = "learned" | "ready" | "later", price, collapsed }   Kopf einer Stufe
---   { item = Eintrag aus dem Plan, status }                               ein Rang
---   { skipped = Anzahl }                                                  Kopf von „nicht lernen“
--- collapsed: [Stufe] = true für eingeklappte Stufen
+-- Page rows: at the top a row that shows/hides the learned ranks, then one section per level:
+--   { learned = count, shown = learned ranks shown, from = level from which the timeline counts here }
+--   { level, status = "learned" | "ready" | "later", price, collapsed }   header of a level
+--   { item = entry from the plan, status }                                a rank
+--   { skipped = count }                                                   header of "nicht lernen"
+-- collapsed: [level] = true for collapsed levels
 function SR.PageLines(plan, showLearned, collapsed)
     local lines = {}
     if not plan then return lines end
@@ -199,7 +199,7 @@ function SR.PageLines(plan, showLearned, collapsed)
     Put(plan.upcoming, true)
     table.sort(segments, function(a, b) return a.level < b.level end)
     if lines[1] then
-        -- ausgeblendet: die Zeitleiste läuft von der letzten gelernten Stufe zur ersten gezeigten
+        -- hidden: the timeline runs from the last learned level to the first shown one
         lines[1].from = 0
         for _, offer in ipairs(plan.learned) do
             if not segments[1] or offer.level < segments[1].level then
@@ -223,27 +223,27 @@ function SR.PageLines(plan, showLearned, collapsed)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Buchseite
+-- Book page
 ---------------------------------------------------------------------------------------------------
--- Die Seite liegt genau über Blizzards Seiten (PagedSpellsFrame). Solange sie offen ist, sind die nur
--- durchsichtig; das Pergament gehört zum Buch dahinter und bleibt zu sehen. Die Seite fängt alle Klicks ab.
+-- The page lies exactly over Blizzard's pages (PagedSpellsFrame). While it is open, those are only
+-- transparent; the parchment belongs to the book behind and stays visible. The page catches all clicks.
 local HEAD_H, ROW_H, ICON = 30, 40, 32
-local PROGRESS_H = 70 -- Fortschrittszeile auf einer sonst leeren laufenden Strecke
-local BOTTOM = 50 -- Rand unten
-local MAX_SKIPPED = 4 -- so viele Zauber zeigt der feste Bereich „nicht lernen“ auf einmal
-local WIDE = 800  -- ab dieser Breite ist das Buch aufgeschlagen (zwei Seiten)
+local PROGRESS_H = 70 -- progress row on an otherwise empty current segment
+local BOTTOM = 50 -- bottom margin
+local MAX_SKIPPED = 4 -- how many spells the fixed "nicht lernen" area shows at once
+local WIDE = 800  -- from this width on the book is open (two pages)
 local COLORS = { learned = { 0.25, 0.5, 0.14 }, ready = { 0.95, 0.65, 0.05 }, later = { 0.5, 0.4, 0.28 } }
 local INK = { 0.2, 0.12, 0.06 }
 
 local page, openedAt
 local pageOpen = false
-local progress = 0 -- Stufe und Anteil der XP bis zur nächsten (12,5 = Stufe 12, halb voll)
+local progress = 0 -- level and fraction of XP to the next (12.5 = level 12, half full)
 local rows, strip = {}, {}
 local collapsed = {}
 
 local function ReadProgress(plan)
     local xp, max = Try(UnitXP, "player"), Try(UnitXPMax, "player")
-    -- direkt nach dem Stufenaufstieg gehören die XP noch zur alten Stufe
+    -- right after leveling up the XP still belong to the old level
     if UnitLevel("player") ~= plan.level or type(xp) ~= "number" or type(max) ~= "number" or max <= 0 then
         return plan.level
     end
@@ -256,8 +256,8 @@ local function LineHeight(line)
     return line.item and ROW_H or line.progress and PROGRESS_H or HEAD_H
 end
 
--- Steht auf der laufenden Strecke nichts (gelernte Ränge ausgeblendet oder Stufe eingeklappt), wäre der
--- gelbe Fortschritt dort winzig: dann kommt eine Zeile { progress = Stufe + XP-Anteil } dazwischen.
+-- If nothing is on the current segment (learned ranks hidden or level collapsed), the yellow progress
+-- there would be tiny: then a row { progress = level + XP fraction } is inserted in between.
 function SR.AddProgress(lines, at)
     for i = 1, #lines - 1 do
         local line, nextLine = lines[i], lines[i + 1]
@@ -271,10 +271,10 @@ function SR.AddProgress(lines, at)
     end
 end
 
--- Striche der Zeitleiste je Zeile: { [Zeile] = { { top, height, done, filled }, … } } (von oben, in Einheiten).
--- Die Strecke zwischen zwei Stufen-Punkten ist der Weg von der einen Stufe zur nächsten: done = die nächste
--- Stufe ist erreicht (grün), filled = so viel davon ist geschafft (gelb), der Rest steht noch aus. Unter der
--- letzten Stufe geht es nicht weiter: dort zählt, ob sie selbst erreicht ist.
+-- Timeline strokes per row: { [row] = { { top, height, done, filled }, … } } (from the top, in units).
+-- The segment between two level dots is the way from one level to the next: done = the next level
+-- is reached (green), filled = this much of it is done (yellow), the rest is still pending. Below the
+-- last level it does not continue: there it counts whether that level itself is reached.
 function SR.Timeline(lines, at)
     local parts, heads = {}, {}
     for i, line in ipairs(lines) do
@@ -307,7 +307,7 @@ function SR.Timeline(lines, at)
             })
             pos = pos + height
         end
-        -- unter der letzten Stufe ohne Ränge (eingeklappt) kein Strich
+        -- no stroke below the last level without ranks (collapsed)
         if nextHead or rowCount > 0 then Put(first, HEAD_H / 2, HEAD_H / 2) end
         for i = 1, rowCount do Put(first + i, 0, LineHeight(lines[first + i])) end
         if nextHead then Put(nextHead, 0, HEAD_H / 2) end
@@ -330,7 +330,7 @@ local function Text(parent, font, justify)
     return f
 end
 
--- Kopf einer Stufe: was bis hierhin insgesamt zu lernen ist, und das eigene Gold
+-- Header of a level: everything to learn up to here in total, and the char's own gold
 local function LevelOnEnter(self)
     local plan = SR.TrainingPlan()
     if not plan then return end
@@ -362,7 +362,7 @@ local function ItemOnEnter(self)
     GameTooltip:Show()
 end
 
--- Schlüssel des Zaubers für den Hinweis „Rechtsklick: …“ im Tooltip (bei gelernten Rängen keiner)
+-- Key of the spell for the "Rechtsklick: …" hint in the tooltip (none for learned ranks)
 local function HintSpell(self)
     return self.item and not self.item.learned and self.item.spell.id or nil
 end
@@ -387,11 +387,11 @@ local function ItemOnClick(self, button)
     end
 end
 
--- Gelernte Ränge lassen sich wie auf Blizzards Seiten auf die Aktionsleisten ziehen (passive nicht). Nicht im
--- Kampf: dort kann das Spiel Addons das sperren; statt eines Fehlers kommt die Meldung des Spiels.
+-- Learned ranks can be dragged to the action bars like on Blizzard's pages (passive ones not). Not in
+-- combat: the game may block that for addons there; instead of an error the game's message appears.
 local function ItemOnDragStart(self)
     local item = self.item
-    if not (item and item.learned) or item.spell.pet then return end -- Tierfähigkeiten wirkt das Tier
+    if not (item and item.learned) or item.spell.pet then return end -- pet abilities are cast by the pet
     local id = item.rank.spellID
     local passive = C_Spell and Try(C_Spell.IsSpellPassive, id)
     if passive then return end
@@ -403,12 +403,12 @@ local function ItemOnDragStart(self)
     Try(C_Spell and C_Spell.PickupSpell or PickupSpell, id)
 end
 
--- Eine Zeile kann Kopf einer Stufe oder ein Rang sein; Render zeigt, was gebraucht wird
+-- A row can be a level header or a rank; Render shows what is needed
 local function Row(i)
     local r = rows[i]
     if r then return r end
     r = CreateFrame("Button", nil, page)
-    r:SetFrameLevel((page:GetFrameLevel() or 1) + 5) -- über dem festen Bereich unten (page.footer)
+    r:SetFrameLevel((page:GetFrameLevel() or 1) + 5) -- above the fixed area at the bottom (page.footer)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r:RegisterForDrag("LeftButton")
     r:SetScript("OnDragStart", ItemOnDragStart)
@@ -421,9 +421,9 @@ local function Row(i)
     hl:SetPoint("TOPLEFT", 22, 0)
     hl:SetPoint("BOTTOMRIGHT")
     hl:SetColorTexture(0.35, 0.2, 0.05, 0.1)
-    -- Zeitleiste
+    -- timeline
     r.bars = {}
-    for k = 1, 2 do -- über und unter dem Punkt; je ein Strich und darauf der geschaffte Teil
+    for k = 1, 2 do -- above and below the dot; one stroke each with the completed part on top
         local bar = { base = r:CreateTexture(nil, "BACKGROUND"), fill = r:CreateTexture(nil, "BACKGROUND", nil, 1) }
         bar.base:SetWidth(2)
         bar.fill:SetWidth(2)
@@ -434,7 +434,7 @@ local function Row(i)
     r.dot:SetTexture(MEDIA .. "Dot")
     r.dot:SetSize(12, 12)
     r.dot:SetPoint("CENTER", r, "LEFT", 10, 0)
-    -- Kopf einer Stufe
+    -- header of a level
     r.head = Text(r, "SystemFont_Med3")
     r.head:SetPoint("LEFT", 28, 0)
     r.toggle = Text(r, "SystemFont_Med3", "RIGHT")
@@ -446,7 +446,7 @@ local function Row(i)
     r.rule:SetPoint("LEFT", r.head, "RIGHT", 8, 0)
     r.rule:SetPoint("RIGHT", r.status, "LEFT", -8, 0)
     r.rule:SetColorTexture(0.35, 0.22, 0.1, 0.35)
-    -- Rang
+    -- rank
     r.border = r:CreateTexture(nil, "BACKGROUND", nil, 1)
     r.icon = r:CreateTexture(nil, "ARTWORK")
     r.icon:SetSize(ICON, ICON)
@@ -511,7 +511,7 @@ local function FillHead(r, line)
     for _, part in ipairs({ r.border, r.icon, r.name, r.sub, r.badge, r.badgeText, r.note, r.check }) do part:Hide() end
 end
 
--- Fortschrittszeile: „Stufe 15 · 40 %“
+-- Progress row: "Stufe 15 · 40 %"
 local function FillProgress(r, line)
     r.item, r.level, r.learned, r.skipped = nil, nil, nil, nil
     for _, part in ipairs({ r.head, r.status, r.toggle, r.rule, r.dot, r.border, r.icon, r.name, r.badge, r.badgeText, r.note, r.check }) do part:Hide() end
@@ -530,7 +530,7 @@ local function FillItem(r, line, width)
     local pale = skipped or (line.status == "later" and not offer.learned)
     r.item, r.level, r.learned, r.skipped = offer, nil, nil, nil
     for _, part in ipairs({ r.head, r.status, r.toggle, r.rule, r.dot }) do part:Hide() end
-    -- Symbol: goldener Rand, wenn jetzt lernbar
+    -- icon: golden border if learnable now
     local edge = ready and 3 or 1
     r.border:ClearAllPoints()
     r.border:SetPoint("TOPLEFT", r.icon, "TOPLEFT", -edge, edge)
@@ -540,7 +540,7 @@ local function FillItem(r, line, width)
     r.icon:SetTexture(SR.RankIcon(offer.rank))
     r.icon:SetDesaturated(pale)
     r.icon:Show()
-    -- Name, darunter Rang und „Neu“
+    -- name, below it rank and "Neu"
     local rank, new = SR.RankLabel(offer.rank), (offer.new and not skipped) or false
     local alpha = pale and 0.7 or 1
     r.name:SetText(SR.SpellLabel(offer.spell, offer.rank.spellID))
@@ -554,12 +554,12 @@ local function FillItem(r, line, width)
     r.name:SetAlpha(alpha)
     r.name:Show()
     if offer.spell.pet and type(PET) == "string" then rank = (rank ~= "" and (rank .. " · ") or "") .. PET end
-    -- jetzt lernbar: vorher/nachher gegenüber dem höchsten gelernten Rang
+    -- learnable now: before/after compared to the highest learned rank
     local gain = ready and not new and SR.GainText and SR.GainText(offer)
     r.gainOffer = gain and offer or nil
     if gain and gain ~= "" then rank = (rank ~= "" and (rank .. "   ") or "") .. gain end
     r.sub:SetText(rank)
-    r.sub:SetWidth(gain and (width - 34 - ICON - 10 - 95) or 0) -- nicht in den Preis rechts laufen (0 = automatisch)
+    r.sub:SetWidth(gain and (width - 34 - ICON - 10 - 95) or 0) -- do not run into the price on the right (0 = automatic)
     r.sub:ClearAllPoints()
     r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
     r.sub:SetAlpha(alpha)
@@ -573,16 +573,16 @@ local function FillItem(r, line, width)
     end
     r.badge:SetShown(new)
     r.badgeText:SetShown(new)
-    -- rechts: Haken oder Preis
+    -- right: check mark or price
     r.check:SetShown(offer.learned or false)
     local price = (not offer.learned and not skipped) and SR.Price({ offer }) or ""
     r.note:SetText(ready and SR.Afford(price, offer.cost) or price)
     r.note:Show()
 end
 
--- Teilt die Zeilen: „Gelernt (N)“ steht fest oben, „nicht lernen“ fest unten, dazwischen scrollen die Stufen.
--- Ergebnis: die feste Zeile oben (oder nil), die Stufen, der Kopf unten (oder nil), dessen Zauber und wie viele
--- Zeilen vor den Stufen stehen.
+-- Splits the rows: "Gelernt (N)" fixed at the top, "nicht lernen" fixed at the bottom, the levels scroll in between.
+-- Result: the fixed top row (or nil), the levels, the bottom header (or nil), its spells and how many
+-- rows come before the levels.
 local function Split(lines)
     local top, body, foot, skipped = nil, {}, nil, {}
     for _, line in ipairs(lines) do
@@ -594,7 +594,7 @@ local function Split(lines)
     return top, body, foot, skipped, top and 1 or 0
 end
 
--- Spalten der Seite: eine, im aufgeschlagenen Buch zwei. top = Abstand von oben, bottom = Ende (von oben).
+-- Page columns: one, two in the open book. top = distance from the top, bottom = end (from the top).
 local function Columns(listTop)
     local width, bottom = page:GetWidth(), page:GetHeight() - BOTTOM
     local columns = { { x = 58, top = listTop, bottom = bottom, width = 455 } }
@@ -602,8 +602,8 @@ local function Columns(listTop)
     return columns
 end
 
--- Verteilt die Zeilen ab `first` auf die Spalten und ruft place(Zeile, Spalte, y) auf; gibt die letzte
--- Zeile zurück, die noch passt. Ein Kopf steht nie allein am Ende einer Spalte.
+-- Distributes the rows from `first` over the columns and calls place(row, column, y); returns the last
+-- row that still fits. A header never stands alone at the end of a column.
 local function Flow(lines, first, columns, place)
     local index = first
     for _, column in ipairs(columns) do
@@ -644,7 +644,7 @@ local function StripButton(i)
     return b
 end
 
--- Kopf der Seite; gibt zurück, wo die Liste beginnt
+-- Page header; returns where the list starts
 local MAX_STRIP = 12
 local function RenderHeader(plan)
     local count = #plan.ready
@@ -672,7 +672,7 @@ local function RenderHeader(plan)
     return count > 0 and 156 or 146
 end
 
--- Rollbalken: key = Feld von page mit der Blätterstellung
+-- Scroll bar: key = field of page holding the scroll position
 local BAR_W, BAR_GAP = 10, 6
 local function MakeBar(key, thumbHeight)
     local bar = CreateFrame("Slider", nil, page)
@@ -698,12 +698,12 @@ local function MakeBar(key, thumbHeight)
     return bar
 end
 
--- top/bottom = Abstand vom oberen Rand der Seite; max = 0: nichts zu scrollen, kein Balken
+-- top/bottom = distance from the top edge of the page; max = 0: nothing to scroll, no bar
 local function PlaceBar(bar, x, top, bottom, value, max)
     bar:ClearAllPoints()
     bar:SetPoint("TOPLEFT", page, "TOPLEFT", x, -top)
     bar:SetPoint("BOTTOMLEFT", page, "TOPLEFT", x, -bottom)
-    bar.setting = true -- der Balken meldet auch Werte, die von hier kommen
+    bar.setting = true -- the bar also reports values that come from here
     bar:SetMinMaxValues(0, max)
     bar:SetValue(value)
     bar.setting = nil
@@ -720,7 +720,7 @@ local function RenderPage()
     SR.AddProgress(lines, progress)
     local top, body, foot, skipped, before = Split(lines)
     local firstColumn, lastColumn = columns[1], columns[#columns]
-    -- fester Bereich unten in der letzten Spalte
+    -- fixed area at the bottom of the last column
     local skipCount = 0
     if foot then
         foot.shown = SR.db.skippedOpen and true or false
@@ -728,14 +728,14 @@ local function RenderPage()
         page.skipOffset = math.max(0, math.min(page.skipOffset or 0, #skipped - skipCount))
         lastColumn.bottom = lastColumn.bottom - HEAD_H - skipCount * ROW_H
     end
-    -- feste Zeile oben in der ersten Spalte
+    -- fixed row at the top of the first column
     local topY = firstColumn.top
     if top then firstColumn.top = topY + HEAD_H end
-    -- weiteste Blätterstellung: ab da passt der Rest auf die Seite
+    -- furthest scroll position: from there the rest fits on the page
     local last = #body
     while last > 1 and Flow(body, last - 1, columns) >= #body do last = last - 1 end
     local maxOffset = math.max(0, last - 1)
-    -- beim Öffnen ganz oben; mit eingeblendeten gelernten Rängen zur ersten Stufe, auf der etwas zu lernen ist
+    -- on open at the very top; with learned ranks shown, to the first level with something to learn
     if not page.offset then
         page.offset = 0
         for _, want in ipairs(showLearned and { "ready", "later" } or {}) do
@@ -757,7 +757,7 @@ local function RenderPage()
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", page, "TOPLEFT", column.x, -y)
         r:SetSize(column.width, h)
-        r:EnableMouse(not line.progress) -- dort gibt es nichts anzuklicken
+        r:EnableMouse(not line.progress) -- nothing to click there
         if line.item then FillItem(r, line, column.width)
         elseif line.progress then FillProgress(r, line)
         else FillHead(r, line) end
@@ -768,7 +768,7 @@ local function RenderPage()
         local parts = bars[1]
         local below = page.offset > 0 and bars[before + page.offset + 1]
         if below and below[1] then
-            -- weggescrollt: der Strich unter „Gelernt“ geht in den der ersten sichtbaren Zeile über
+            -- scrolled away: the stroke below "Gelernt" merges into the one of the first visible row
             local part, h = below[1], HEAD_H / 2
             parts = { { top = h, height = h, done = part.done, filled = part.filled > 0 and h or 0 } }
         end
@@ -782,13 +782,13 @@ local function RenderPage()
         local y = lastColumn.bottom
         page.footer:ClearAllPoints()
         page.footer:SetPoint("TOPLEFT", page, "TOPLEFT", lastColumn.x, -y)
-        page.footer:SetSize(lastColumn.width + BAR_GAP + BAR_W, HEAD_H + skipCount * ROW_H) -- samt Rollbalken
+        page.footer:SetSize(lastColumn.width + BAR_GAP + BAR_W, HEAD_H + skipCount * ROW_H) -- including scroll bar
         Draw(foot, lastColumn, y, HEAD_H)
         for i = 1, skipCount do
             Draw(skipped[page.skipOffset + i], lastColumn, y + HEAD_H + (i - 1) * ROW_H, ROW_H)
         end
     end
-    -- Rollbalken rechts neben der letzten Spalte: einer für die Stufen, einer für die Zauber unten
+    -- scroll bars right of the last column: one for the levels, one for the spells at the bottom
     local barX, skipTop = lastColumn.x + lastColumn.width + BAR_GAP, lastColumn.bottom + HEAD_H
     PlaceBar(page.bar, barX, lastColumn.top, lastColumn.bottom, page.offset, maxOffset)
     PlaceBar(page.skipBar, barX, skipTop, skipTop + skipCount * ROW_H, page.skipOffset or 0,
@@ -807,7 +807,7 @@ local function MakePage(book)
         self.offset = (self.offset or 0) - delta * 3
         RenderPage()
     end)
-    -- fester Bereich unten („nicht lernen“): das Mausrad scrollt dort nur dessen Zauber
+    -- fixed area at the bottom ("nicht lernen"): the mouse wheel there scrolls only its spells
     page.footer = CreateFrame("Frame", nil, page)
     page.footer:SetFrameLevel((page:GetFrameLevel() or 1) + 2)
     page.footer:EnableMouseWheel(true)
@@ -815,11 +815,11 @@ local function MakePage(book)
         page.skipOffset = (page.skipOffset or 0) - delta
         RenderPage()
     end)
-    -- Überschrift und Trennlinie genau wie auf Blizzards Seiten (PagedSpellsView1Template bei 85/-45, darin
-    -- SpellBookHeaderTemplate, 60 hoch: Text links -8 und 14 über der Mitte, Linie unten ab -32 bis -60)
+    -- Heading and divider exactly like on Blizzard's pages (PagedSpellsView1Template at 85/-45, inside it
+    -- SpellBookHeaderTemplate, 60 high: text left -8 and 14 above center, line at the bottom from -32 to -60)
     page.title = Text(page, "SystemFont_Huge2")
     page.title:SetPoint("LEFT", page, "TOPLEFT", 77, -61)
-    if HasAtlas("spellbook-list-backplate") then -- helle Fläche hinter der Überschrift
+    if HasAtlas("spellbook-list-backplate") then -- light area behind the heading
         page.backplate = page:CreateTexture(nil, "BACKGROUND")
         page.backplate:SetAtlas("spellbook-list-backplate")
         page.backplate:SetSize(416, 106)
@@ -830,7 +830,7 @@ local function MakePage(book)
     page.total:SetPoint("RIGHT", page, "TOPLEFT", 473, -63)
     page.money = Text(page, "SystemFont_Med1", "RIGHT")
     page.money:SetAlpha(0.8)
-    -- Zahnrad: Einstellungen und „Leisten prüfen“
+    -- gear: settings and "Leisten prüfen"
     local gear = CreateFrame("Button", "SpellRankUpSettingsButton", page)
     gear:SetSize(22, 22)
     gear:SetPoint("CENTER", page, "TOPLEFT", 500, -62)
@@ -860,16 +860,16 @@ local function MakePage(book)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Tab des Buchs
+-- Book tab
 ---------------------------------------------------------------------------------------------------
--- Der Tab ist ein eigener Knopf im Aussehen der Buch-Reiter, kein Reiter von Blizzard: deren Reihe wird bei
--- jeder Zauberänderung neu aufgebaut, und ein fremder Reiter darin könnte das Zaubern aus dem Buch stören.
+-- The tab is our own button styled like the book tabs, not a Blizzard tab: their row is rebuilt on
+-- every spell change, and a foreign tab in it could interfere with casting from the book.
 local TAB_ICON = "Interface\\Icons\\INV_Misc_Book_11"
-local TAB_W, TAB_H, GAP = 44, 32, 1 -- GAP = Abstand der Reiter (spacing in TabSystemTemplate)
-local MIN_SEARCH = 70 -- schmaler wird das Suchfeld nicht; dann kommt der Tab rechts ans Fenster
+local TAB_W, TAB_H, GAP = 44, 32, 1 -- GAP = spacing of the tabs (spacing in TabSystemTemplate)
+local MIN_SEARCH = 70 -- the search box gets no narrower; then the tab goes to the right of the window
 local tab, cover
 
--- Quadratischer Reiter wie SetSquareMode in Blizzards TabSystemTemplates.lua
+-- Square tab like SetSquareMode in Blizzard's TabSystemTemplates.lua
 local function MakeSquare(name, parent)
     local b = CreateFrame("Button", name, parent)
     b:SetSize(TAB_W, TAB_H)
@@ -914,7 +914,7 @@ local function TabOnEnter(self)
     GameTooltip:Show()
 end
 
--- Woran man merkt, dass im Buch woanders hin geblättert wurde (Reiter oder Suche)
+-- How to tell that the book was paged elsewhere (tab or search)
 local function BookState(book)
     return tostring(book.CategoryTabSystem.selectedTabID) .. "/" .. tostring(InSearch(book))
 end
@@ -932,7 +932,7 @@ local function SetPage(open)
     SR.RefreshBook()
 end
 
--- Klick auf unsere eigenen Knöpfe (Blizzards Reiter haben ihren Ton schon)
+-- Click on our own buttons (Blizzard's tabs already have their sound)
 local function ClickPage(open)
     if open ~= pageOpen and SOUNDKIT then Try(PlaySound, SOUNDKIT.IG_SPELLBOOK_OPEN) end
     SetPage(open)
@@ -946,8 +946,8 @@ local function MakeTabs(book)
     tab:SetScript("OnClick", function() ClickPage(true) end)
     tab:SetScript("OnEnter", TabOnEnter)
     tab:SetScript("OnLeave", ItemOnLeave)
-    -- Blizzards gewählter Reiter ist nicht anklickbar. Solange unsere Seite offen ist, steht hier an seiner
-    -- Stelle ein Knopf, der nicht gewählt aussieht und zurück auf seine Seite führt.
+    -- Blizzard's selected tab is not clickable. While our page is open, a button sits in its
+    -- place that does not look selected and leads back to its page.
     cover = MakeSquare("SpellRankUpBookBack", book)
     SetLit(cover, false)
     cover:SetScript("OnClick", function() ClickPage(false) end)
@@ -960,7 +960,7 @@ local function MakeTabs(book)
     cover:SetScript("OnLeave", ItemOnLeave)
 end
 
--- Rechte Kante der Reiterreihe samt fremder Knöpfe (Tabs anderer Addons) direkt dahinter
+-- Right edge of the tab row including foreign buttons (tabs of other addons) directly behind it
 local function RowEdge(book, row)
     local edge, top, bottom = row:GetRight(), row:GetTop(), row:GetBottom()
     if not (edge and top and bottom) then return nil end
@@ -981,8 +981,8 @@ local function RowEdge(book, row)
     return edge
 end
 
--- Hinter die Reiter, vor das Suchfeld. Reicht der Platz nicht, wird das Suchfeld schmaler (Blizzard setzt
--- seine Breite bei jeder Größenänderung neu); wäre es zu schmal, kommt der Tab rechts ans Fenster.
+-- Behind the tabs, before the search box. If there is not enough room, the search box gets narrower (Blizzard sets
+-- its width again on every resize); if it would be too narrow, the tab goes to the right of the window.
 local function PlaceTab(book)
     local row, box = book.CategoryTabSystem, book.SearchBox
     tab:SetFrameLevel((row:GetFrameLevel() or 1) + 10)
@@ -999,7 +999,7 @@ local function PlaceTab(book)
     if room and box:GetWidth() > room then box:SetWidth(room) end
 end
 
--- Blizzards Reiter: Klick schließt unsere Seite; der gewählte wird verdeckt, solange sie offen ist
+-- Blizzard's tabs: a click closes our page; the selected one is covered while it is open
 local clickHooked, dimmed = {}, {}
 local function SyncTabs(book)
     local row = book.CategoryTabSystem
@@ -1024,7 +1024,7 @@ local function SyncTabs(book)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Auffrischen
+-- Refresh
 ---------------------------------------------------------------------------------------------------
 function SR.RefreshBook()
     HideMarkers()
@@ -1036,7 +1036,7 @@ function SR.RefreshBook()
     if pageOpen and not page then MakePage(book) end
     if page then page:SetShown(pageOpen) end
     if pageOpen then
-        progress = ReadProgress(plan) -- beim Öffnen und wenn sich am Plan etwas ändert
+        progress = ReadProgress(plan) -- on open and whenever the plan changes
         RenderPage()
     end
     book.PagedSpellsFrame:SetAlpha(pageOpen and 0 or 1)
@@ -1046,7 +1046,7 @@ function SR.RefreshBook()
     SetLit(tab, pageOpen)
     SetBadge(tab.badge, #plan.ready)
     PlaceTab(book)
-    -- Glow (nicht auf den verdeckten Seiten und nicht in Suchergebnissen)
+    -- glow (not on the hidden pages and not in search results)
     if pageOpen or InSearch(book) then return end
     local found = {}
     FindSpells(book.PagedSpellsFrame, found, 0)
@@ -1075,22 +1075,22 @@ local function HookBook()
     if book.SetTab then hooksecurefunc(book, "SetTab", Dirty) end
     book.CategoryTabSystem:HookScript("OnSizeChanged", Dirty)
     book:HookScript("OnSizeChanged", Dirty)
-    -- Geht ein Zauber oder eine Kategorie gezielt auf (z. B. Taste fürs Begleiterbuch), verdeckt unsere Seite
-    -- sie nicht. Das kann schon vor dem Öffnen des Buchs passieren.
+    -- If a spell or category opens specifically (e.g. key for the pet book), our page does not cover
+    -- it. That can happen even before the book opens.
     for _, name in ipairs({ "TrySetCategory", "GoToSpell" }) do
         if book[name] then hooksecurefunc(book, name, function() SetPage(false) end) end
     end
     book:HookScript("OnShow", function()
-        -- War unsere Seite zuletzt offen, ist sie es wieder (sofort, sonst blitzen Blizzards Seiten kurz auf).
-        -- Blizzard kann beim Öffnen den Reiter wechseln, etwa wenn es den Begleiter-Reiter nicht mehr gibt.
+        -- If our page was open last, it is open again (immediately, otherwise Blizzard's pages flash briefly).
+        -- Blizzard may switch tabs on open, e.g. when the pet tab no longer exists.
         if pageOpen then
             openedAt = BookState(book)
             pcall(SR.RefreshBook)
         end
         Dirty()
-        C_Timer.After(0.2, Dirty) -- noch einmal, wenn andere Addons ihre Tabs gesetzt haben
+        C_Timer.After(0.2, Dirty) -- once more, after other addons have set their tabs
     end)
-    -- Beim Schließen Blizzards Seiten zurückstellen; pageOpen bleibt wie Blizzards Reiter bis zum Neuladen gemerkt
+    -- On close restore Blizzard's pages; pageOpen is remembered like Blizzard's tab until reload
     book:HookScript("OnHide", function()
         if page then page:Hide() end
         book.PagedSpellsFrame:SetAlpha(1)
@@ -1105,7 +1105,7 @@ local function HookBook()
     end
 end
 
--- Einstellungen als Menü wie im Spiel; ohne Menü-Schnittstelle gleich das Fenster „Leisten prüfen“
+-- Settings as a menu like in the game; without a menu API directly the "Leisten prüfen" window
 function SR.SettingsMenu(owner)
     if not (MenuUtil and MenuUtil.CreateContextMenu) then SR.ShowCheck() return end
     MenuUtil.CreateContextMenu(owner, function(_, root)
@@ -1126,7 +1126,7 @@ ev:RegisterEvent("PLAYER_MONEY")
 ev:RegisterEvent("SPELL_DATA_LOAD_RESULT")
 ev:SetScript("OnEvent", function(_, event, arg1)
     if event == "PLAYER_MONEY" then Dirty() return end
-    -- angeforderte Zauberbeschreibung ist da: Vorher/nachher neu zeichnen
+    -- requested spell description has arrived: redraw before/after
     if event == "SPELL_DATA_LOAD_RESULT" then
         if SR.descWait and SR.descWait[arg1] then SR.descWait[arg1] = nil; Dirty() end
         return

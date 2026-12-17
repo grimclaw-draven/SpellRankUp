@@ -1,11 +1,11 @@
--- SpellRankUp: Aktionsleisten prüfen, Makros, Rang per Mausrad.
---   * Leisten prüfen (/sru check, Zahnrad auf der Buchseite): Fenster mit allen Plätzen, auf denen ein niedrigerer
---     Rang liegt als der höchste bekannte. Linksklick ersetzt, Rechtsklick behält den Rang (SR.Kept, je Char).
---     /sru fix ersetzt alle nicht behaltenen. Behaltene Plätze ersetzt das Addon auch beim Lernen nicht.
---   * Makros (Einstellung, Standard aus): „Name(Rang 3)“ wird zum neuen Rang, nur außerhalb des Kampfs;
---     /sru undo nimmt die letzte Änderung zurück (bis zum Neuladen).
---   * Umschalt + Mausrad auf einem Aktionsknopf wechselt zwischen den bekannten Rängen (nicht im Kampf). Das
---     Mausrad der Knöpfe ist nur an, solange Umschalt gedrückt ist; sonst zoomt es wie gewohnt die Kamera.
+-- SpellRankUp: check action bars, macros, rank via mouse wheel.
+--   * Check bars (/sru check, gear on the book page): window with all slots holding a lower
+--     rank than the highest known. Left-click replaces, right-click keeps the rank (SR.Kept, per char).
+--     /sru fix replaces all that are not kept. Kept slots are not replaced when learning either.
+--   * Macros (setting, default off): "Name(Rang 3)" becomes the new rank, only out of combat;
+--     /sru undo reverts the last change (until reload).
+--   * Shift + mouse wheel on an action button cycles through the known ranks (not in combat). The
+--     buttons' mouse wheel is only on while Shift is held; otherwise it zooms the camera as usual.
 local _, SR = ...
 local L = SR.L
 
@@ -15,7 +15,7 @@ local function Try(fn, ...)
     if ok then return a, b, c end
 end
 
--- Bekannte Ränge je Name: [Name] = { { id, rank, sub }, … } aufsteigend (nur Zauber mit Rang-Zahl)
+-- Known ranks per name: [name] = { { id, rank, sub }, … } ascending (only spells with a rank number)
 function SR.KnownRanks()
     local byName = {}
     for id in pairs((SR.ReadSpellBook())) do
@@ -30,8 +30,8 @@ function SR.KnownRanks()
     return byName
 end
 
--- Plätze mit einem niedrigeren Rang als dem höchsten bekannten:
--- { { slot, id, sub, best = { id, rank, sub }, kept }, … }. Vergisst nebenbei veraltete „behalten“.
+-- Slots with a lower rank than the highest known:
+-- { { slot, id, sub, best = { id, rank, sub }, kept }, … }. Also forgets outdated "keep" entries.
 function SR.Outdated()
     local known, keep, list = SR.KnownRanks(), SR.Kept(), {}
     for slot = 1, SR.NUM_SLOTS do
@@ -56,8 +56,8 @@ local function CanChange()
     return true
 end
 
--- Ersetzt alte Ränge: only = ein Platz (auch behalten), sonst alle nicht behaltenen (withKept: auch behaltene)
--- samt Makros
+-- Replaces old ranks: only = one slot (even if kept), otherwise all not kept (withKept: kept ones too)
+-- including macros
 function SR.FixBars(only, withKept)
     if not CanChange() then return 0 end
     local placed, n = {}, 0
@@ -86,7 +86,7 @@ function SR.FixBars(only, withKept)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Fenster „Alte Ränge auf den Leisten“
+-- Window "Alte Ränge auf den Leisten"
 ---------------------------------------------------------------------------------------------------
 local ROWS, ROW_H, WIDTH = 8, 40, 380
 local win, rows, entries = nil, {}, {}
@@ -169,7 +169,7 @@ function SR.RefreshCheck()
     end
     win.empty:SetShown(#entries == 0)
     win.more:SetText(#entries > ROWS and ((offset + 1) .. "–" .. math.min(offset + ROWS, #entries) .. " / " .. #entries) or "")
-    -- Nur behaltene übrig: Knopf ersetzt dann auch die (sonst wäre er ausgegraut, obwohl es etwas zu tun gibt)
+    -- Only kept ones left: the button then replaces those too (otherwise it would be grayed out despite work to do)
     win.fixKept = open == 0 and #entries > 0
     win.fix:SetText(win.fixKept and L["Auch behaltene ersetzen"] or L["Alle ersetzen"])
     local label = win.fix:GetFontString()
@@ -200,7 +200,7 @@ local function MakeWindow()
         local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         close:SetPoint("TOPRIGHT", 2, 2)
     end
-    if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "SpellRankUpCheckFrame") end -- Esc schließt
+    if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "SpellRankUpCheckFrame") end -- Esc closes
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.title:SetPoint("TOP", 0, -5)
     f.empty = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
@@ -224,7 +224,7 @@ local function MakeWindow()
         offset = offset - delta
         SR.RefreshCheck()
     end)
-    -- Leisten oder Zauberbuch ändern sich, während das Fenster offen ist
+    -- bars or spellbook change while the window is open
     local queued
     f:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
     f:RegisterEvent("SPELLS_CHANGED")
@@ -243,25 +243,25 @@ function SR.ShowCheck()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Makros
+-- Macros
 ---------------------------------------------------------------------------------------------------
 local MAX_BODY = 255
-local undo = {} -- letzte Änderung: { { name, old, new }, … }
+local undo = {} -- last change: { { name, old, new }, … }
 
 local function MacroCount()
     return (MAX_ACCOUNT_MACROS or 120) + (MAX_CHARACTER_MACROS or 30)
 end
 
--- Beginnt hier ein Zaubername? Davor steht (nach Leerzeichen und einem „!“) der Zeilenanfang, „]“, „;“, „,“
--- oder der Befehl selbst („/cast“, „#showtooltip“, „reset=…“). So trifft „Heilung(Rang 1)“ nicht in
--- „Große Heilung(Rang 1)“ und „Blitz(Rang 1)“ nicht in „Frostblitz(Rang 1)“.
+-- Does a spell name start here? Before it (after spaces and one "!") is the line start, "]", ";", ","
+-- or the command itself ("/cast", "#showtooltip", "reset=…"). So "Heilung(Rang 1)" does not match inside
+-- "Große Heilung(Rang 1)" and "Blitz(Rang 1)" not inside "Frostblitz(Rang 1)".
 local function StartsSpell(before)
     before = before:gsub("!$", ""):gsub("[ \t]+$", "")
     if before == "" or before:match("[\n;,%]]$") then return true end
     return before:match("[/#]%a+$") ~= nil or before:match("reset=%S+$") ~= nil
 end
 
--- Ersetzt im Text jedes „old“, vor dem ein Zaubername beginnt (StartsSpell), durch „new“
+-- Replaces every "old" in the text that is preceded by the start of a spell name (StartsSpell) with "new"
 local function ReplaceExact(body, old, new)
     local pos = 1
     while true do
@@ -277,7 +277,7 @@ local function ReplaceExact(body, old, new)
     return body
 end
 
--- „Name(Rang 1)“ … „Name(Rang n-1)“ → „Name(Rang n)“; s = { name, rank, sub }
+-- "Name(Rang 1)" … "Name(Rang n-1)" → "Name(Rang n)"; s = { name, rank, sub }
 local function ReplaceRanks(body, s)
     if not (s.sub and s.sub:match("%d+")) then return body end
     local new = s.name .. "(" .. s.sub .. ")"
@@ -288,7 +288,7 @@ local function ReplaceRanks(body, s)
 end
 SR.ReplaceRanks = ReplaceRanks
 
--- Alle „Name(Rang n)“ im Makrotext: { { name, sub, rank }, … } in der Reihenfolge im Text
+-- All "Name(Rang n)" in the macro text: { { name, sub, rank }, … } in text order
 local function MacroSpells(body)
     local found = {}
     for spell, sub in body:gmatch("([^%[%];,\n]-)%(([^%)]-%d+[^%)]-)%)") do
@@ -299,9 +299,9 @@ local function MacroSpells(body)
     return found
 end
 
--- Erster Zauber im Makro, von dem der Char Ränge kennt:
--- { index, name, icon, body, spell, sub, ranks, current, id } (current = Platz des Makro-Rangs in ranks,
--- id = dessen Zauber-ID, nil wenn der Char genau diesen Rang nicht kennt)
+-- First spell in the macro for which the char knows ranks:
+-- { index, name, icon, body, spell, sub, ranks, current, id } (current = position of the macro rank in ranks,
+-- id = its spell ID, nil if the char does not know exactly this rank)
 function SR.MacroRank(index)
     if not (GetMacroInfo and index) then return nil end
     local name, icon, body = GetMacroInfo(index)
@@ -310,7 +310,7 @@ function SR.MacroRank(index)
     for _, m in ipairs(MacroSpells(body)) do
         local ranks = known[m.name]
         if ranks and m.rank then
-            local current = 0 -- 0: Rang im Makro liegt unter allen bekannten
+            local current = 0 -- 0: rank in the macro is below all known ones
             for i, r in ipairs(ranks) do if r.rank <= m.rank then current = i end end
             local exact = ranks[current] and ranks[current].rank == m.rank
             return { index = index, name = name, icon = icon, body = body, spell = m.name, sub = m.sub,
@@ -319,10 +319,10 @@ function SR.MacroRank(index)
     end
 end
 
--- Zauber-ID des Rangs, der im Makro auf diesem Aktionsknopf steht (für den Tooltip)
--- Makronummer zu einem Aktionsplatz. Klassisch liefert GetActionInfo die Makronummer; neuere Clients liefern
--- bei Makros, die einen Zauber auslösen, stattdessen die Zauber-ID (Untertyp "spell"). Darum über den Namen
--- des Makros (GetActionText) gegenprüfen und notfalls alle Makros mit diesem Namen durchsuchen.
+-- Spell ID of the rank in the macro on this action button (for the tooltip)
+-- Macro index for an action slot. Classic GetActionInfo returns the macro index; newer clients return
+-- the spell ID instead (subtype "spell") for macros that cast a spell. So cross-check via the macro's
+-- name (GetActionText) and, if needed, search all macros with that name.
 function SR.MacroIndexAt(slot)
     if not (slot and HasAction(slot)) then return nil end
     local kind, id, subType = GetActionInfo(slot)
@@ -349,8 +349,8 @@ function SR.MacroSpellAt(button)
     return m and m.id
 end
 
--- Makro ändern. Erst mit Symbol nil (bleibt, wie es ist, auch das automatische „?“); lehnt der Client das
--- ab, mit dem bisherigen Symbol. Klappt beides nicht, eine Chatmeldung mit dem Fehler.
+-- Edit a macro. First with icon nil (stays as it is, including the automatic "?"); if the client rejects
+-- that, with the previous icon. If neither works, a chat message with the error.
 local function Edit(index, name, icon, body)
     local ok, err = pcall(EditMacro, index, name, nil, body)
     if ok then return true end
@@ -363,15 +363,15 @@ local function Edit(index, name, icon, body)
     return false
 end
 
--- Passt alle Makros an die Ränge in list an (je { name, rank, sub }); Anzahl geänderter Makros
-local macroWait -- Ränge, die warten, bis Blizzards Makrofenster zu ist
-local macroHooked -- eigener Merker, nie ein Feld an Blizzards Frame setzen (Taint)
+-- Updates all macros to the ranks in list (each { name, rank, sub }); number of changed macros
+local macroWait -- ranks waiting until Blizzard's macro window is closed
+local macroHooked -- our own flag, never set a field on Blizzard's frame (taint)
 function SR.UpdateMacros(list)
     if not (SR.db.macros and GetMacroInfo and EditMacro) or InCombatLockdown() or #list == 0 then
         SR.Log("UpdateMacros skipped", SR.db.macros, type(GetMacroInfo), type(EditMacro), InCombatLockdown(), #list)
         return 0
     end
-    -- Offenes Makrofenster schreibt beim Schließen seinen Text zurück und würde die Änderung überschreiben
+    -- An open macro window writes its text back on close and would overwrite the change
     if MacroFrame and MacroFrame:IsShown() then
         SR.Log("macro window open, waiting")
         if not macroWait then
@@ -411,7 +411,7 @@ function SR.UpdateMacros(list)
     return #batch
 end
 
--- /sru debug: zeigt, wie das Addon die Makros liest (Fehlersuche im Spiel, Text bewusst unübersetzt)
+-- /sru debug: shows how the addon reads the macros (in-game troubleshooting, text deliberately untranslated)
 function SR.DebugMacros()
     local P = function(...) print("|cff33ff99SRU|r", ...) end
     P("macros =", tostring(SR.db.macros), "| combat =", tostring(InCombatLockdown()),
@@ -467,31 +467,31 @@ function SR.UndoMacros()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Umschalt + Mausrad
+-- Shift + mouse wheel
 ---------------------------------------------------------------------------------------------------
-local wheelOn = {} -- Knöpfe, deren Mausrad gerade von uns an ist
+local wheelOn = {} -- buttons whose mouse wheel we currently enabled
 local hooked = setmetatable({}, { __mode = "k" })
 local buttons, buttonsAt = nil, -100
 local function Now() return (GetTime and GetTime()) or 0 end
 
--- Mausrad hoch: höherer Rang, runter: niedrigerer. Nicht der höchste → der Platz gilt als behalten.
--- Mausrad auf einem Makro: den ersten Zauber mit bekannten Rängen im Makrotext einen Rang weiter
+-- Wheel up: higher rank, down: lower. Not the highest → the slot counts as kept.
+-- Mouse wheel on a macro: move the first spell with known ranks in the macro text one rank further
 local function WheelMacro(button, index, up)
     local m = index and SR.MacroRank(index)
     SR.Log("wheel macro", index, m and m.spell, m and m.sub, m and #m.ranks, m and m.current)
     if not m or #m.ranks < 2 then return end
     local to = m.ranks[m.current + (up and 1 or -1)]
-    if m.id == nil and not up then to = m.ranks[m.current] end -- unbekannter Rang im Makro: runter = nächstniedriger
-    if not to then -- schon am Ende: kurzer Anschlag
+    if m.id == nil and not up then to = m.ranks[m.current] end -- unknown rank in the macro: down = next lower
+    if not to then -- already at the end: short stop
         pcall(SR.RankPop, button, up, up and L["Höchster Rang"] or m.sub, true)
         return
     end
     local new = ReplaceExact(m.body, m.spell .. "(" .. m.sub .. ")", m.spell .. "(" .. to.sub .. ")")
     if new == m.body or #new > MAX_BODY then return end
     if Edit(index, m.name, m.icon, new) then
-        -- beim Zauber spielt das Spiel den Ablege-Sound selbst (PlaceAction), beim Makro nicht
+        -- for spells the game plays the drop sound itself (PlaceAction), for macros it does not
         pcall(PlaySound, SOUNDKIT and SOUNDKIT.IG_ABILITY_ICON_DROP or 838)
-        pcall(SR.RankPop, button, up, to.sub) -- rein optisch, darf nie stören
+        pcall(SR.RankPop, button, up, to.sub) -- purely visual, must never interfere
     end
 end
 
@@ -509,13 +509,13 @@ local function OnWheel(self, delta)
     for i, r in ipairs(ranks) do if r.id == id or r.rank <= rank then current = i end end
     local up = delta > 0
     local to = ranks[current + (up and 1 or -1)]
-    if not to or to.id == id then -- schon am Ende: kurzer Anschlag
+    if not to or to.id == id then -- already at the end: short stop
         pcall(SR.RankPop, self, up, up and L["Höchster Rang"] or ranks[current].sub, true)
         return
     end
     if SR.PlaceSpell(slot, to.id) then
-        SR.Kept()[slot] = nil -- Mausrad wechselt nur; behalten setzt man ausdrücklich im Prüffenster
-        pcall(SR.RankPop, self, up, to.sub) -- rein optisch, darf nie stören
+        SR.Kept()[slot] = nil -- mouse wheel only switches; keeping is set explicitly in the check window
+        pcall(SR.RankPop, self, up, to.sub) -- purely visual, must never interfere
     end
 end
 SR.OnWheel = OnWheel
@@ -523,7 +523,7 @@ SR.OnWheel = OnWheel
 function SR.SetWheel(on)
     if InCombatLockdown() then return end
     if on and SR.db.wheel then
-        if Now() - buttonsAt > 30 then buttons, buttonsAt = SR.ActionButtons(), Now() end -- nicht bei jedem Umschalt neu suchen
+        if Now() - buttonsAt > 30 then buttons, buttonsAt = SR.ActionButtons(), Now() end -- do not search again on every Shift press
         for _, b in ipairs(buttons) do
             if not hooked[b] then hooked[b] = true; b:HookScript("OnMouseWheel", OnWheel) end
             if not wheelOn[b] and not (b.IsMouseWheelEnabled and b:IsMouseWheelEnabled()) then
@@ -541,7 +541,7 @@ events:RegisterEvent("MODIFIER_STATE_CHANGED")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:SetScript("OnEvent", function(_, event, key, down)
     if event == "PLAYER_REGEN_DISABLED" then
-        SR.SetWheel(false) -- kommt noch vor der Kampfsperre
+        SR.SetWheel(false) -- arrives just before the combat lockdown
     elseif key == "LSHIFT" or key == "RSHIFT" then
         SR.SetWheel(down == 1)
     end

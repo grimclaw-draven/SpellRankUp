@@ -1,17 +1,17 @@
--- SpellRankUp: Wird ein höherer Rang eines Zaubers gelernt, ersetzt er den alten Rang auf den Aktionsleisten.
--- Nur Plätze, auf denen gerade ein niedrigerer Rang desselben Zaubers liegt; sonst wird nichts angefasst.
+-- SpellRankUp: When a higher rank of a spell is learned, it replaces the old rank on the action bars.
+-- Only slots currently holding a lower rank of the same spell; nothing else is touched.
 local ADDON, SR = ...
 _G.SpellRankUp = SR
 local L = SR.L
 
-local NUM_SLOTS = 180 -- alle Aktionsplätze inkl. Haltungs-/Gestaltleisten; leere Plätze werden übersprungen
+local NUM_SLOTS = 180 -- all action slots incl. stance/form bars; empty slots are skipped
 local PREFIX = "|cff66ccffSpellRankUp|r: "
 
-SR.known = nil   -- [spellID] = true: alle Zauber, die seit dem Einloggen im Zauberbuch standen
-SR.pending = {}  -- [spellID] = true: neu gelernt, noch nicht auf die Leisten gebracht
-SR.rankTries = {} -- [spellID] = Versuche, solange der Rang-Text noch fehlt
+SR.known = nil   -- [spellID] = true: all spells that were in the spellbook since login
+SR.pending = {}  -- [spellID] = true: newly learned, not yet put on the bars
+SR.rankTries = {} -- [spellID] = attempts while the rank text is still missing
 
--- Kurzes Protokoll fürs Lernen und die Makros (nur bis zum Neuladen), /sru debug zeigt es; unübersetzt
+-- Short log for learning and macros (only until reload), /sru debug shows it; untranslated
 SR.debugLog = {}
 function SR.Log(...)
     local parts = {}
@@ -26,7 +26,7 @@ function SR.Print(msg)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Zauber-Funktionen: je nach Client global (alt) oder in C_Spell/C_SpellBook (neu, z. B. Forever)
+-- Spell functions: depending on the client global (old) or in C_Spell/C_SpellBook (new, e.g. Forever)
 ---------------------------------------------------------------------------------------------------
 local function SpellName(id)
     if C_Spell and C_Spell.GetSpellName then
@@ -36,7 +36,7 @@ local function SpellName(id)
     if GetSpellInfo then return (GetSpellInfo(id)) end
 end
 
--- Rang-Text („Rang 3“) und Rang-Zahl; Zauber ohne Zahl im Rang-Text (z. B. „Volksfähigkeit“) haben keinen Rang
+-- Rank text ("Rang 3") and rank number; spells without a number in the rank text (e.g. "Volksfähigkeit") have no rank
 local function SpellRank(id)
     local sub
     if C_Spell and C_Spell.GetSpellSubtext then
@@ -57,7 +57,7 @@ local function PickupSpellAny(id)
 end
 SR.SpellName, SR.SpellRank, SR.NUM_SLOTS = SpellName, SpellRank, NUM_SLOTS
 
--- Legt den Zauber auf den Platz (Mauszeiger muss leer sein); true, wenn es geklappt hat
+-- Puts the spell on the slot (cursor must be empty); true if it worked
 function SR.PlaceSpell(slot, id)
     ClearCursor()
     PickupSpellAny(id)
@@ -67,15 +67,15 @@ function SR.PlaceSpell(slot, id)
     return ok
 end
 
--- Plätze, deren niedrigen Rang der Spieler behalten will: [Platz] = Zauber-ID. Gilt nur, solange genau dieser
--- Rang dort liegt (gesetzt nur per Rechtsklick in „Leisten prüfen“).
+-- Slots whose low rank the player wants to keep: [slot] = spell ID. Only valid while exactly this
+-- rank is there (set only via right-click in "Leisten prüfen").
 function SR.Kept()
     SpellRankUpCharDB = SpellRankUpCharDB or {}
     SpellRankUpCharDB.keep = SpellRankUpCharDB.keep or {}
     return SpellRankUpCharDB.keep
 end
 
--- Alle Zauber im Zauberbuch des Spielers (Begleiter-Zauber nicht)
+-- All spells in the player's spellbook (not pet spells)
 local function ReadSpellBook()
     local set, count = {}, 0
     local function add(id)
@@ -107,9 +107,9 @@ end
 SR.ReadSpellBook = ReadSpellBook
 
 ---------------------------------------------------------------------------------------------------
--- Ersetzen
+-- Replacing
 ---------------------------------------------------------------------------------------------------
--- Alle Plätze, auf denen ein niedrigerer Rang von newID liegt (ohne behaltene)
+-- All slots holding a lower rank of newID (without kept ones)
 function SR.SlotsFor(newID)
     local name = SpellName(newID)
     local rank = SpellRank(newID)
@@ -127,7 +127,7 @@ function SR.SlotsFor(newID)
     return slots
 end
 
--- Gibt es für die vorgemerkten Zauber überhaupt einen Platz zu ersetzen?
+-- Is there any slot to replace for the pending spells?
 local function HasWork()
     for id in pairs(SR.pending) do
         if SR.SlotsFor(id)[1] then return true end
@@ -135,16 +135,16 @@ local function HasWork()
     return false
 end
 
--- Flug-Animation (Animation.lua): rein optisch, darf das Ersetzen nie stören
+-- Fly-in animation (Animation.lua): purely visual, must never interfere with replacing
 local function Animate(placed)
     if next(placed) and SR.db.enabled and SR.db.animation ~= false and SR.Animate then pcall(SR.Animate, placed) end
 end
 SR.AnimatePlaced = Animate
 
 ---------------------------------------------------------------------------------------------------
--- Vom Spiel selbst ersetzte Ränge (z. B. beim Schurken): nur für die Animation
+-- Ranks replaced by the game itself (e.g. for rogues): only for the animation
 ---------------------------------------------------------------------------------------------------
-local bars = {} -- [Platz] = Zauber-ID: Leisten beim letzten Merken, also vor dem Lernen
+local bars = {} -- [slot] = spell ID: bars at the last snapshot, i.e. before learning
 
 local function RememberBars()
     wipe(bars)
@@ -156,8 +156,8 @@ local function RememberBars()
     end
 end
 
--- { [Platz] = Zauber-ID }: Plätze, auf denen das Spiel einen niedrigeren Rang durch einen der gerade gelernten
--- ersetzt hat. Was der Spieler selbst umlegt, ist nicht neu gelernt und zählt nicht.
+-- { [slot] = spell ID }: slots where the game replaced a lower rank with one of the just learned
+-- ones. What the player moves themselves is not newly learned and does not count.
 local function ReplacedByGame()
     local found = {}
     for slot, old in pairs(bars) do
@@ -172,8 +172,8 @@ local function ReplacedByGame()
     return found
 end
 
--- Leisten neu merken, sobald sich dort 2 s nichts mehr ändert. Steht eine Prüfung an, macht sie das selbst:
--- sie braucht vorher noch den alten Stand.
+-- Snapshot the bars again once nothing has changed there for 2 s. If a check is pending, it does that itself:
+-- it still needs the old state first.
 local barsChange = 0
 local function BarsChanged()
     barsChange = barsChange + 1
@@ -183,7 +183,7 @@ local function BarsChanged()
     end)
 end
 
--- Bringt alle neu gelernten Ränge auf die Leisten. Im Kampf oder mit etwas am Mauszeiger: später.
+-- Puts all newly learned ranks on the bars. In combat or with something on the cursor: later.
 function SR.Process()
     if not next(SR.pending) then return end
     do
@@ -198,7 +198,7 @@ function SR.Process()
             SR.waitCombat = true
             SR.frame:RegisterEvent("PLAYER_REGEN_ENABLED")
         end
-        -- nur melden, wenn wirklich ein Platz ersetzt wird (nicht bei Gestalt-Zaubern), einmal je Kampf
+        -- only report if a slot is really replaced (not for form spells), once per combat
         if not SR.waitTold and SR.db.enabled and HasWork() then
             SR.waitTold = true
             SR.Print(L["Im Kampf – die Aktionsleiste wird nach dem Kampf aktualisiert."])
@@ -212,8 +212,8 @@ function SR.Process()
         end
         return
     end
-    -- Direkt nach dem Lernen kennt der Client den Rang-Text manchmal noch nicht: solche Zauber bis zu 5× je
-    -- 1 s später noch einmal (sonst fehlten sie auf den Leisten und in den Makros)
+    -- Right after learning the client sometimes does not know the rank text yet: retry such spells up to 5×
+    -- 1 s later each (otherwise they would be missing on the bars and in the macros)
     local later
     for id in pairs(SR.pending) do
         if SpellName(id) and not SpellRank(id) and (SR.rankTries[id] or 0) < 5 then
@@ -222,7 +222,7 @@ function SR.Process()
             later[id] = true
         end
     end
-    -- niedrigere Ränge zuerst, damit beim Lernen mehrerer Ränge auf einmal der höchste übrig bleibt
+    -- lower ranks first so that when learning several ranks at once the highest remains
     local ids = {}
     for id in pairs(SR.pending) do if not (later and later[id]) then ids[#ids + 1] = id end end
     table.sort(ids, function(a, b) return (SpellRank(a) or 0) < (SpellRank(b) or 0) end)
@@ -231,8 +231,8 @@ function SR.Process()
         for id in pairs(later) do SR.pending[id] = true end
         C_Timer.After(1, SR.Process)
     end
-    local placed = {} -- [Platz] = Zauber-ID, die zuletzt dort gelandet ist (für die Animation)
-    local macros = {} -- neue Ränge für die Makros
+    local placed = {} -- [slot] = spell ID that last landed there (for the animation)
+    local macros = {} -- new ranks for the macros
     for _, id in ipairs(ids) do
         local done = 0
         for _, slot in ipairs(SR.db.enabled and SR.SlotsFor(id) or {}) do
@@ -254,12 +254,12 @@ function SR.Process()
     if SR.db.macros and SR.UpdateMacros then SR.UpdateMacros(macros) end
 end
 
--- Neue Zauber im Zauberbuch vormerken. Beim Gestaltwandel kommen und gehen Zauber: was schon einmal im
--- Zauberbuch stand, bleibt deshalb bekannt und gilt nicht wieder als neu gelernt.
+-- Note new spells in the spellbook. With shapeshifting spells come and go: whatever was in the
+-- spellbook once therefore stays known and does not count as newly learned again.
 function SR.Check()
     SR.checkQueued = nil
     local now, count = ReadSpellBook()
-    if count == 0 then return end -- Zauberbuch (noch) nicht geladen
+    if count == 0 then return end -- spellbook not loaded (yet)
     if SR.known then
         for id in pairs(now) do
             if not SR.known[id] then
@@ -284,7 +284,7 @@ local function QueueCheck()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Ereignisse
+-- Events
 ---------------------------------------------------------------------------------------------------
 local frame = CreateFrame("Frame")
 SR.frame = frame
@@ -297,10 +297,10 @@ frame:SetScript("OnEvent", function(self, event, arg1)
         SR.db = SpellRankUpDB
         if SR.db.enabled == nil then SR.db.enabled = true end
         if SR.db.animation == nil then SR.db.animation = true end
-        if SR.db.macros == nil then SR.db.macros = false end -- Makros nur, wenn der Spieler es will
+        if SR.db.macros == nil then SR.db.macros = false end -- macros only if the player wants it
         if SR.db.wheel == nil then SR.db.wheel = true end
     elseif event == "PLAYER_LOGIN" then
-        -- Ausgangsstand: was beim Einloggen schon bekannt ist, gilt nicht als neu gelernt
+        -- initial state: what is already known at login does not count as newly learned
         local now, count = ReadSpellBook()
         if count > 0 then SR.known = now end
         SR.Log("login, spellbook", count)
@@ -332,7 +332,7 @@ local function Status()
         or L["Aus: Die Aktionsleiste bleibt, wie sie ist."])
 end
 
--- Einstellungen (auch im Zahnrad auf der Buchseite): Schlüssel in SpellRankUpDB und Text
+-- Settings (also in the gear on the book page): key in SpellRankUpDB and text
 SR.OPTIONS = {
     { key = "enabled", label = L["Neue Ränge auf die Leisten legen"] },
     { key = "animation", label = L["Flug-Animation"] },
