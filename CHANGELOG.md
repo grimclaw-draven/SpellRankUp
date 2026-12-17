@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3 – profession rank at the trainer
+
+- Fixed: the profession rank (e.g. Journeyman Alchemist) at the top of a profession trainer was missing when learned services were filtered out
+
 ## 1.3.2 – trainer list after learning
 
 - Fixed: after learning a rank at a trainer, rows could show "Unknown" until the window was reopened; profession trainers are no longer touched

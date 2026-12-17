@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3 – rang de métier chez le maître
+
+- Corrigé : le rang de métier (p. ex. Compagnon alchimiste) en haut de la fenêtre du maître de métier manquait lorsque les compétences apprises étaient masquées
+
 ## 1.3.2 – liste de l’entraîneur après l’apprentissage
 
 - Corrigé : après avoir appris un rang chez un entraîneur, des lignes pouvaient afficher « Inconnu » jusqu’à la réouverture de la fenêtre ; les entraîneurs de métier ne sont plus modifiés

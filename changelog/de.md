@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3 – Berufsrang beim Lehrer
+
+- Behoben: Der Berufsrang (z. B. Alchimiegeselle) oben beim Berufslehrer fehlte, wenn bereits Gelerntes ausgeblendet war
+
 ## 1.3.2 – Lehrerliste nach dem Lernen
 
 - Behoben: Nach dem Lernen eines Rangs beim Lehrer konnten Zeilen „Unbekannt“ zeigen, bis das Fenster neu geöffnet wurde; Berufslehrer bleiben unverändert

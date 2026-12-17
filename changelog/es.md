@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3 – rango de profesión en el instructor
+
+- Corregido: el rango de profesión (p. ej. Alquimista oficial) arriba en el instructor de profesión faltaba cuando se ocultaba lo ya aprendido
+
 ## 1.3.2 – lista del instructor tras aprender
 
 - Corregido: tras aprender un rango con un instructor, algunas filas podían mostrar «Desconocido» hasta volver a abrir la ventana; los instructores de profesión ya no se modifican

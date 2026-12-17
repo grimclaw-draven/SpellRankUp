@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3 – grado della professione dall'istruttore
+
+- Corretto: il grado della professione (ad es. Alchimista Apprendista) in alto dall'istruttore di professione mancava se quanto già appreso era nascosto
+
 ## 1.3.2 – elenco dell’istruttore dopo l’apprendimento
 
 - Corretto: dopo aver appreso un grado da un istruttore, alcune righe potevano mostrare «Sconosciuto» finché la finestra non veniva riaperta; gli istruttori di professione non vengono più modificati

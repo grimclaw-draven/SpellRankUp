@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3 – nível de profissão no instrutor
+
+- Corrigido: o nível de profissão (p. ex. Alquimista Aprendiz) no topo do instrutor de profissão sumia quando o que já foi aprendido estava oculto
+
 ## 1.3.2 – lista do instrutor após aprender
 
 - Corrigido: depois de aprender uma categoria com um instrutor, linhas podiam mostrar "Desconhecido" até reabrir a janela; instrutores de profissão não são mais alterados
