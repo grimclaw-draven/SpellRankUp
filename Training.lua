@@ -746,11 +746,12 @@ local BY_INDEX = {
 local CHANGES_LIST = { "SetTrainerServiceTypeFilter", "ExpandTrainerSkillLine", "CollapseTrainerSkillLine" }
 
 local visible, spellIDs -- visible[visible index] = real index; spellIDs[real index] = spell ID or false
+local visibleOf          -- real offer count the cached `visible` was built from
 local hiddenCount = 0    -- offers on "nicht lernen" at the open trainer
 local showHidden = false -- trainer tab "Ausgeblendet": show only the offers on "nicht lernen"
 
 local function Forget(all)
-    visible = nil
+    visible, visibleOf = nil, nil
     if all then spellIDs = nil end
 end
 
@@ -782,15 +783,25 @@ local function Subject(real)
 end
 
 local function Visible()
-    if visible then return visible end
+    -- Blizzard redraws on its own events (and right after buying), possibly before ours arrive: a
+    -- list built from fewer offers would map indices into the void and the rows read "Unbekannt".
+    -- So rebuild whenever the real count changed.
+    local count = Try(Game("GetNumTrainerServices")) or 0
+    if visible and visibleOf == count then return visible end
+    hiddenCount = 0
+    -- Profession trainers: nothing is ever hidden there, indices stay as they are
+    if Try(IsTradeskillTrainer) then
+        local list = {}
+        for index = 1, count do list[index] = index end
+        visible, visibleOf = list, count
+        return list
+    end
     -- A header goes into the list as soon as a shown offer is below it. Collapsed ones
     -- (nothing below) stay in the normal view; those with only hidden ones are dropped.
     local list, header, onlyOthers = {}, nil, false
     local function CloseHeader()
         if header and not onlyOthers and not showHidden then list[#list + 1] = header end
     end
-    hiddenCount = 0
-    local count = Try(Game("GetNumTrainerServices")) or 0
     for index = 1, count do
         if OfferInfo(index) == "header" then
             CloseHeader()
@@ -808,7 +819,7 @@ local function Visible()
         end
     end
     CloseHeader()
-    visible = list
+    visible, visibleOf = list, count
     return list
 end
 
@@ -893,7 +904,9 @@ local function Buy(shown, ...)
     local id = spellIDs and spellIDs[real]
     local _, petRank = PetSkill(id or nil)
     if petRank and not IsPetTrainer() then bought[id] = true end
-    return original.BuyTrainerService(real, ...)
+    local results = { original.BuyTrainerService(real, ...) }
+    Forget(true) -- Blizzard redraws right after buying (profession dialog), before TRAINER_UPDATE
+    return unpack(results)
 end
 
 local function InstallTrainerFilter()
@@ -920,6 +933,17 @@ local function InstallTrainerFilter()
     if type(GetTrainerSelectionIndex) == "function" then
         original.GetTrainerSelectionIndex = GetTrainerSelectionIndex
         GetTrainerSelectionIndex = function() return ToShown(original.GetTrainerSelectionIndex()) end
+    end
+    -- The profession step ("Alchimiegeselle") above the list: Blizzard treats it as a list index
+    if type(GetTrainerServiceStepIndex) == "function" then
+        local step = GetTrainerServiceStepIndex
+        original.GetTrainerServiceStepIndex = step
+        GetTrainerServiceStepIndex = function(...)
+            local real = step(...)
+            if type(real) ~= "number" or real <= 0 then return real end
+            local shown = ToShown(real)
+            return shown > 0 and shown or nil
+        end
     end
     if type(BuyTrainerService) == "function" then
         original.BuyTrainerService = BuyTrainerService

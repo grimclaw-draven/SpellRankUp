@@ -25,6 +25,7 @@ globals = {
     "GameTooltip",
     "GetNumTrainerServices",
     "GetTrainerSelectionIndex",
+    "GetTrainerServiceStepIndex",
     "SLASH_SPELLRANKUP1",
     "SLASH_SPELLRANKUP2",
     "SlashCmdList",

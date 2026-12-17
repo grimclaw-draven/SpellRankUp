@@ -59,6 +59,7 @@
             "GetSpellTexture",
             "GetTime",
             "GetTrainerSelectionIndex",
+            "GetTrainerServiceStepIndex",
             "GetTrainerServiceTypeFilter",
             "HasAction",
             "ITEM_SPELL_KNOWN",
