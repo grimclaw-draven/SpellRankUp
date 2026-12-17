@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2 – trainer list after learning
+
+- Fixed: after learning a rank at a trainer, rows could show "Unknown" until the window was reopened; profession trainers are no longer touched
+
 ## 1.3.1 – comparison icon for holy damage
 
 - Fixed: spells that deal holy damage, such as Consecration, showed the healing icon in the German client

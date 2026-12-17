@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2 – lista do instrutor após aprender
+
+- Corrigido: depois de aprender uma categoria com um instrutor, linhas podiam mostrar "Desconhecido" até reabrir a janela; instrutores de profissão não são mais alterados
+
 ## 1.3.1 – ícone de comparação com dano Sagrado
 
 - Corrigido: no cliente alemão, feitiços de dano Sagrado como Consagração mostravam o ícone de cura

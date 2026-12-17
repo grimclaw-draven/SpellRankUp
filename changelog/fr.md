@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2 – liste de l’entraîneur après l’apprentissage
+
+- Corrigé : après avoir appris un rang chez un entraîneur, des lignes pouvaient afficher « Inconnu » jusqu’à la réouverture de la fenêtre ; les entraîneurs de métier ne sont plus modifiés
+
 ## 1.3.1 – icône de comparaison pour les dégâts du Sacré
 
 - Corrigé : dans le client allemand, les sorts infligeant des dégâts du Sacré, comme Consécration, affichaient l’icône de soins

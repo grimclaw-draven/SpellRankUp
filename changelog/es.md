@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2 – lista del instructor tras aprender
+
+- Corregido: tras aprender un rango con un instructor, algunas filas podían mostrar «Desconocido» hasta volver a abrir la ventana; los instructores de profesión ya no se modifican
+
 ## 1.3.1 – icono de comparación con daño Sagrado
 
 - Corregido: en el cliente alemán, los hechizos de daño Sagrado como Consagración mostraban el icono de sanación

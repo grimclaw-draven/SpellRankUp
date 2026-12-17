@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2 – elenco dell’istruttore dopo l’apprendimento
+
+- Corretto: dopo aver appreso un grado da un istruttore, alcune righe potevano mostrare «Sconosciuto» finché la finestra non veniva riaperta; gli istruttori di professione non vengono più modificati
+
 ## 1.3.1 – icona di confronto per i danni Sacri
 
 - Corretto: nel client tedesco gli incantesimi con danni Sacri, come Consacrazione, mostravano l’icona della cura

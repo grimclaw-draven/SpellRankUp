@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2 – Lehrerliste nach dem Lernen
+
+- Behoben: Nach dem Lernen eines Rangs beim Lehrer konnten Zeilen „Unbekannt“ zeigen, bis das Fenster neu geöffnet wurde; Berufslehrer bleiben unverändert
+
 ## 1.3.1 – Vergleichssymbol bei Heiligschaden
 
 - Behoben: Zauber mit Heiligschaden wie Weihe zeigten im Vergleich das Heilungssymbol statt des Schadenssymbols
