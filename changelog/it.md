@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.4 – addestramento del famiglio del cacciatore
+
+- Corretto: i cacciatori non potevano addestrare il famiglio ("SpellRankUp è stato bloccato" su "Addestra")
+- Addestramento del famiglio: i gradi che il famiglio conosce già sono nascosti, gli altri raggruppati
+
 ## 1.3.3 – grado della professione dall'istruttore
 
 - Corretto: il grado della professione (ad es. Alchimista Apprendista) in alto dall'istruttore di professione mancava se quanto già appreso era nascosto

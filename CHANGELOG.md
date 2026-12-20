@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.4 – hunter pet training
+
+- Fixed: hunters could not train their pet ("SpellRankUp has been blocked" on "Train")
+- Pet training window: ranks your pet already knows are hidden, the remaining ranks are grouped
+
 ## 1.3.3 – profession rank at the trainer
 
 - Fixed: the profession rank (e.g. Journeyman Alchemist) at the top of a profession trainer was missing when learned services were filtered out

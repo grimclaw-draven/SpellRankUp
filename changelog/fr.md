@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.4 – dressage du familier du chasseur
+
+- Corrigé : les chasseurs ne pouvaient pas dresser leur familier (« SpellRankUp a été bloqué » sur « Entraîner »)
+- Dressage du familier : les rangs que votre familier connaît déjà sont masqués, les autres sont regroupés
+
 ## 1.3.3 – rang de métier chez le maître
 
 - Corrigé : le rang de métier (p. ex. Compagnon alchimiste) en haut de la fenêtre du maître de métier manquait lorsque les compétences apprises étaient masquées

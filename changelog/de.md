@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.4 – Wildtierausbildung des Jägers
+
+- Behoben: Jäger konnten ihr Tier nicht ausbilden („SpellRankUp wurde geblockt“ bei „Ausbilden“)
+- Wildtierausbildung: Ränge, die dein Tier schon kann, werden ausgeblendet, die übrigen gruppiert
+
 ## 1.3.3 – Berufsrang beim Lehrer
 
 - Behoben: Der Berufsrang (z. B. Alchimiegeselle) oben beim Berufslehrer fehlte, wenn bereits Gelerntes ausgeblendet war

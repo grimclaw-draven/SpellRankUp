@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.4 – treinamento do ajudante do caçador
+
+- Corrigido: caçadores não conseguiam treinar o ajudante ("SpellRankUp foi bloqueado" em "Treinar")
+- Treinamento do ajudante: graus que o ajudante já conhece ficam ocultos, os demais são agrupados
+
 ## 1.3.3 – nível de profissão no instrutor
 
 - Corrigido: o nível de profissão (p. ex. Alquimista Aprendiz) no topo do instrutor de profissão sumia quando o que já foi aprendido estava oculto

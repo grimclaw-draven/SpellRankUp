@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.4 – adiestramiento de mascotas del cazador
+
+- Corregido: los cazadores no podían adiestrar a su mascota («SpellRankUp ha sido bloqueado» al pulsar «Entrenar»)
+- Adiestramiento de mascotas: los rangos que tu mascota ya conoce se ocultan y el resto se agrupa
+
 ## 1.3.3 – rango de profesión en el instructor
 
 - Corregido: el rango de profesión (p. ej. Alquimista oficial) arriba en el instructor de profesión faltaba cuando se ocultaba lo ya aprendido
