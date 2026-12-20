@@ -1,6 +1,8 @@
 -- SpellRankUp: ranks at the trainer.
 --   * Which ranks the char can learn at the trainer now and which come next (SR.TrainingPlan).
---   * "Nicht lernen" per spell and char, with a lock on learning (BuyTrainerService), via right-click.
+--   * "Nicht lernen" per spell and char, with a lock on learning (BuyTrainerService), via right-click
+--     (hunters: hidden in the display only, no lock; in the "Wildtierausbildung" window
+--     only what the pet already knows is hidden and the open ranks are grouped).
 --   * At the trainer: remember prices and offers (account-wide), at the pet trainer also unknown abilities.
 --   * Warlock: grimoires of the demon trainer (vendor).
 -- Data: RankData.lua, PetData.lua.
@@ -701,9 +703,16 @@ local function ShowsEverything()
     return (Try(GetTrainerServiceTypeFilter, "available") and Try(GetTrainerServiceTypeFilter, "unavailable")) and true or false
 end
 
+-- The "Wildtierausbildung" window (hunter: the pet's own training with training points)
+local function IsPetTrainer()
+    local pet = Enum and Enum.TrainerType and Enum.TrainerType.Pet
+    return pet ~= nil and C_Trainer ~= nil and Try(C_Trainer.GetTrainerType) == pet
+end
+
 -- Remember prices; if a class trainer shows everything, also its offers (all trainers of a class together)
 function SR.ReadTrainer()
-    if Try(IsTradeskillTrainer) then return end
+    -- Wildtierausbildung: costs are training points
+    if Try(IsTradeskillTrainer) or IsPetTrainer() then return end
     local count = Try(Game("GetNumTrainerServices")) or 0
     if count <= 0 then return end
     local db, changed = Saved(), false
@@ -755,10 +764,12 @@ local function Forget(all)
     if all then spellIDs = nil end
 end
 
-local function IsPetTrainer()
-    local pet = Enum and Enum.TrainerType and Enum.TrainerType.Pet
-    return pet ~= nil and C_Trainer ~= nil and Try(C_Trainer.GetTrainerType) == pet
-end
+-- Hunters: no trainer function is replaced. In the "Wildtierausbildung" window (Enum.TrainerType.Pet,
+-- hunters only) BuyTrainerService is protected, and "Ausbilden" was blocked as soon as the window had
+-- read anything through our replacements. Spells on "nicht lernen" are hidden in the display only there.
+local function DisplayOnly() return not original.GetNumTrainerServices and ClassFile() == "HUNTER" end
+-- The "Wildtierausbildung" window of a hunter: SpellRankUp leaves it entirely alone
+local function LeaveAlone() return IsPetTrainer() and ClassFile() == "HUNTER" end
 
 -- What an offer (real index) teaches: { key = key for "nicht lernen" and groups, label, index = which
 -- rank number or nil }. Class spells and pet abilities come from the data. Everything else with a rank number and everything at the
@@ -834,7 +845,7 @@ local function ToReal(shown)
 end
 
 local function ToShown(real)
-    if type(real) ~= "number" or real <= 0 then return real end
+    if type(real) ~= "number" or real <= 0 or not original.GetNumTrainerServices then return real end
     local list = Visible()
     if real > (visibleOf or 0) then return #list + real - (visibleOf or 0) end
     for shown, r in ipairs(list) do
@@ -900,6 +911,15 @@ local function ReadPetTrainer()
     if changed then SR.TrainingChanged() end
 end
 
+-- Pet trainer (NPC): remember a bought pet ability until the list confirms it (real index)
+local function NoteBought(real)
+    if IsPetTrainer() then return end
+    Subject(real) -- fills spellIDs
+    local id = spellIDs and spellIDs[real]
+    local _, petRank = PetSkill(id or nil)
+    if petRank then bought[id] = true end
+end
+
 -- Lock: does not learn a spell on "nicht lernen", even if it is bought directly (e.g. via macro)
 local function Buy(shown, ...)
     local real = ToReal(shown)
@@ -908,16 +928,33 @@ local function Buy(shown, ...)
         SR.Print(L["„%s“ steht auf „nicht lernen“ und wurde nicht gelernt."]:format(subject.label))
         return
     end
-    local id = spellIDs and spellIDs[real]
-    local _, petRank = PetSkill(id or nil)
-    if petRank and not IsPetTrainer() then bought[id] = true end
+    NoteBought(real)
     local results = { original.BuyTrainerService(real, ...) }
     Forget(true) -- Blizzard redraws right after buying (profession dialog), before TRAINER_UPDATE
     return unpack(results)
 end
 
+local buyHooked = false
 local function InstallTrainerFilter()
     if original.GetNumTrainerServices or type(GetNumTrainerServices) ~= "function" then return end
+    -- class still unknown: try again at the next trainer
+    local class = ClassFile()
+    if not class then return end
+    -- hunters: nothing is replaced (see DisplayOnly); only a secure post-hook notes pet trainer purchases
+    if class == "HUNTER" then
+        if not buyHooked and type(BuyTrainerService) == "function" then
+            buyHooked = true
+            hooksecurefunc("BuyTrainerService", function(real)
+                Try(NoteBought, real)
+                Forget(true)
+            end)
+            -- the list changes: forget the cached spell IDs (real indices)
+            for _, name in ipairs(CHANGES_LIST) do
+                if type(_G[name]) == "function" then hooksecurefunc(name, function() Forget(true) end) end
+            end
+        end
+        return
+    end
     original.GetNumTrainerServices = GetNumTrainerServices
     for _, name in ipairs(BY_INDEX) do
         local fn = _G[name]
@@ -976,7 +1013,10 @@ end
 -- to the one that moved into its place.
 local function RedrawTrainer()
     local window = _G.ClassTrainerFrame
-    if not (window and window:IsShown() and original.GetNumTrainerServices) then return end
+    if not (window and window:IsShown()) or LeaveAlone() then return end
+    -- hunters: indices are real ones, GroupRanks hides and keeps the selection visible
+    if DisplayOnly() then return Try(_G.ClassTrainerFrame_Update, true) end
+    if not original.GetNumTrainerServices then return end
     local selected = Try(original.GetTrainerSelectionIndex)
     Try(_G.ClassTrainerFrame_Update, true)
     local toSkill, toDisplay = window.displayIndexToSkillIndex, window.skillIndexToDisplayIndex
@@ -995,7 +1035,10 @@ table.insert(SR.trainingListeners, function() Forget(false); RedrawTrainer() end
 -- Rows in the trainer window: right-click toggles "nicht lernen" (Blizzard only uses left-click there),
 -- plus the hint in the tooltip. The offer's index is the button's ID; rows are reused.
 local hookedRows, rowsHooked = {}, false
-local function RowSubject(button) return Subject(ToReal(button:GetID())) end
+local function RowSubject(button)
+    if LeaveAlone() then return nil end
+    return Subject(ToReal(button:GetID()))
+end
 
 local function RowKey(button)
     local subject = RowSubject(button)
@@ -1010,6 +1053,7 @@ end
 -- addons ("Alle lernen", prices) still see all ranks.
 local expanded = {}              -- [key, see Subject] = true: expanded (until reload)
 local groups, parentOf = {}, {}  -- groups[index of the lowest] = { key, node, count }; parentOf[higher] = lowest
+local dropped = {}               -- [index] = true: left out of the list (hunters, see DisplayOnly)
 local TOGGLE_ART = "Interface\\AddOns\\SpellRankUp\\Media\\Toggle"
 local toggles = {}               -- [row] = expand/collapse button
 
@@ -1069,10 +1113,27 @@ end
 local function FixSelection()
     local window = _G.ClassTrainerFrame
     local toSkill, toDisplay = window and window.displayIndexToSkillIndex, window and window.skillIndexToDisplayIndex
-    if type(toSkill) ~= "table" or type(toDisplay) ~= "table" or not window.selectedService then return end
-    local parent = parentOf[toSkill[window.selectedService]]
+    if type(toSkill) ~= "table" or type(toDisplay) ~= "table" or not window.selectedService or LeaveAlone() then return end
+    local selected = window.selectedService
+    local parent = parentOf[toSkill[selected]]
     if parent and groups[parent].node:IsCollapsed() and toDisplay[parent] then
         _G.ClassTrainer_SetSelection(toDisplay[parent])
+    elseif dropped[toSkill[selected]] then
+        -- hidden in the display only (hunters): the next shown offer, otherwise the one before, otherwise none
+        local function Shown(display)
+            local skill = toSkill[display]
+            local p = skill and parentOf[skill]
+            return skill ~= nil and not dropped[skill] and not (p and groups[p].node:IsCollapsed())
+        end
+        local target
+        for display = selected + 1, #toSkill do
+            if Shown(display) then target = display; break end
+        end
+        for display = selected - 1, 1, -1 do
+            if target then break end
+            if Shown(display) then target = display end
+        end
+        _G.ClassTrainer_SetSelection(target)
     end
 end
 
@@ -1086,12 +1147,86 @@ function SR.ToggleTrainerRanks(row)
     FixSelection()
 end
 
+-- Wildtierausbildung (hunter): hide what the pet already knows and group the open ranks, only by
+-- rebuilding the list (no selection, no redraw from our code). false = leave that window entirely alone.
+local PET_WINDOW_GROUPING = true
+
+-- What the pet already knows (real indices). Forever reports known ranks partly as "available" (with
+-- training points); the pet's spellbook usually holds only the highest rank, so lower ones count too.
+local function PetKnown()
+    local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet
+    local inBook, top = {}, {}
+    local function Note(key, index)
+        if key and index then top[key] = math.max(top[key] or 0, index) end
+    end
+    for slot = 1, (bank and C_SpellBook and Try(C_SpellBook.HasPetSpells)) or 0 do
+        local info = Try(C_SpellBook.GetSpellBookItemInfo, slot, bank)
+        local id = type(info) == "table" and info.spellID
+        if id then
+            inBook[id] = true
+            local skill, petRank = PetSkill(id)
+            if skill and petRank then
+                Note(skill.id, petRank.rank)
+            else
+                local name = SR.SpellName(id)
+                skill = name and PetSkill(nil, name)
+                Note(name and (skill and skill.id or "name:" .. name), (SR.SpellRank(id)))
+            end
+        end
+    end
+    local count = Try(Game("GetNumTrainerServices")) or 0
+    local kinds = {}
+    for index = 1, count do
+        kinds[index] = OfferInfo(index)
+        if kinds[index] == "used" then
+            local subject = Subject(index)
+            if subject then Note(subject.key, subject.index) end
+        end
+    end
+    local known = {}
+    for index = 1, count do
+        local kind = kinds[index]
+        if kind == "used" then
+            known[index] = true
+        elseif kind and kind ~= "header" then
+            local subject = Subject(index)
+            local id = spellIDs and spellIDs[index]
+            local rank = subject and subject.index
+            local highest = rank and top[subject.key]
+            if id and (inBook[id] or (bank and C_SpellBook and Try(C_SpellBook.IsSpellKnown, id, bank)))
+                or highest and rank <= highest then
+                known[index] = true
+            end
+        end
+    end
+    return known
+end
+
+-- Hunters (DisplayOnly): offers on "nicht lernen" are left out of the list (in the "Ausgeblendet" view
+-- all others), and so are categories with nothing left below them. Wildtierausbildung: what the pet knows.
+---@type false|string
+local hiding = false -- false, "skip" or "pet"
+local petKnown = {}  -- [real index] = true (hiding == "pet")
+local function Dropped(data)
+    if not hiding or not data.skillIndex then return false end
+    if hiding == "pet" then return petKnown[data.skillIndex] == true end
+    local subject = Subject(data.skillIndex)
+    return (subject ~= nil and SR.IsSkipped(subject.key)) ~= showHidden
+end
+
+local function HasShown(node)
+    for _, child in ipairs(node:GetNodes()) do
+        if not Dropped(child:GetData()) then return true end
+    end
+    return false
+end
+
 -- Per parent node (list or category): which rank of a spell is the lowest
 local function Lowest(nodes)
     local lowest, ranks, several = {}, {}, false
     for _, node in ipairs(nodes) do
         local shown = node:GetData().skillIndex
-        local rank = shown and OpenRank(shown)
+        local rank = shown and not Dropped(node:GetData()) and OpenRank(shown)
         if rank then
             ranks[node] = rank
             local best = lowest[rank.key]
@@ -1107,7 +1242,13 @@ local function Rebuild(from, to)
     local placed, higher = {}, {}
     for _, node in ipairs(from:GetNodes()) do
         local data, rank = node:GetData(), ranks[node]
-        if rank and lowest[rank.key] ~= node then
+        if Dropped(data) then
+            dropped[data.skillIndex] = true
+        elseif hiding and data.categoryInfo and not HasShown(node) then
+            for _, child in ipairs(node:GetNodes()) do
+                if child:GetData().skillIndex then dropped[child:GetData().skillIndex] = true end
+            end
+        elseif rank and lowest[rank.key] ~= node then
             higher[#higher + 1] = node
         else
             local copy = to:Insert(data)
@@ -1132,23 +1273,43 @@ local function Rebuild(from, to)
     end
 end
 
+local function ResetGroups()
+    groups, parentOf, dropped = {}, {}, {}
+    -- rows are drawn before this runs: no button may stay from the previous list or trainer
+    for row in pairs(toggles) do UpdateToggle(row) end
+end
+
 local function GroupRanks(retainScroll)
-    groups, parentOf = {}, {}
+    ResetGroups()
+    local petWindow = LeaveAlone()
+    if petWindow and not PET_WINDOW_GROUPING then return end -- Blizzard's list stays untouched
     local box = _G.ClassTrainerFrame and _G.ClassTrainerFrame.ScrollBox
     local list = box and box:GetDataProvider()
     if not list or type(CreateTreeDataProvider) ~= "function" then return end
+    -- hunters: real indices; the cache is dropped by buying, filters, collapsing and trainer events
+    hiding = false
+    if petWindow then
+        Forget(false)
+        petKnown = PetKnown()
+        hiding = next(petKnown) and "pet" or false
+    elseif DisplayOnly() and not Try(IsTradeskillTrainer) then
+        Forget(false)
+        Visible() -- counts the hidden ones
+        hiding = (showHidden or hiddenCount > 0) and "skip" or false
+    end
     local root = list:GetRootNode()
     local _, _, several = Lowest(root:GetNodes())
     for _, node in ipairs(root:GetNodes()) do
         if several then break end
         if node:GetData().categoryInfo then _, _, several = Lowest(node:GetNodes()) end
     end
-    if not several then return end -- nothing to group (e.g. profession trainer): Blizzard's list stays
+    -- nothing to group or hide (e.g. profession trainer): Blizzard's list stays
+    if not several and not hiding then return end
     local new = CreateTreeDataProvider()
     Rebuild(root, new:GetRootNode())
     for _, group in pairs(groups) do group.node:SetCollapsed(not expanded[group.key], false, true) end
     box:SetDataProvider(new, retainScroll)
-    FixSelection()
+    if not petWindow then FixSelection() end -- Wildtierausbildung: never touch the selection
 end
 
 local function HookRow(button)
@@ -1191,7 +1352,12 @@ end
 local function UpdateViewTabs()
     if not viewTabs then return end
     local window = _G.ClassTrainerFrame
-    if not (window and window:IsShown() and original.GetNumTrainerServices) then return end
+    if LeaveAlone() then
+        viewTabs[1]:Hide()
+        viewTabs[2]:Hide()
+        return
+    end
+    if not (window and window:IsShown() and (original.GetNumTrainerServices or DisplayOnly())) then return end
     Visible() -- counts the hidden ones
     if showHidden and hiddenCount == 0 then
         -- nothing hidden anymore: back to the normal list
@@ -1419,6 +1585,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         -- forget right away: at the next trainer Blizzard may draw before our TRAINER_SHOW
         showHidden = false
         Forget(true)
+        ResetGroups()
         wipe(bought)
     else -- Trainer
         HookRows()
@@ -1426,6 +1593,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         if event == "TRAINER_SHOW" then showHidden = false end
         Forget(true)
         if _G.ClassTrainerFrame then CreateViewTabs(_G.ClassTrainerFrame) end
+        if LeaveAlone() then UpdateViewTabs() end -- hide the tabs right away
         C_Timer.After(0, function() SR.ReadTrainer(); ReadPetTrainer(); UpdateViewTabs() end)
     end
 end)
